@@ -1,4 +1,5 @@
-﻿using CartService.Domain.Errors;
+﻿using CartService.Domain.Enums;
+using CartService.Domain.Errors;
 using CartService.Domain.ValueObjects;
 using migApp.Shared.Domain.Primitives;
 using migApp.Shared.Results;
@@ -13,8 +14,8 @@ public sealed class CartItem : Entity
         Guid id,
         Guid variantId,
         Guid productId,
-        Guid vendorId, 
-        Quantity quantity, 
+        Guid vendorId,
+        Quantity quantity,
         DateTimeOffset now) : base(id)
     {
         VariantId = variantId;
@@ -30,8 +31,8 @@ public sealed class CartItem : Entity
 
     public Quantity Quantity { get; private set; }
 
-    private readonly HashSet<CartItemSuspensionReason> _suspensionReasons = [];
-    public IReadOnlyCollection<CartItemSuspensionReason> SuspensionReasons => _suspensionReasons;
+    private readonly List<SuspensionReason> _suspensionReasons = [];
+    public IReadOnlyCollection<SuspensionReason> SuspensionReasons => _suspensionReasons;
     public bool IsAvailable => _suspensionReasons.Count == 0;
 
     public DateTimeOffset AddedAt { get; }
@@ -104,17 +105,18 @@ public sealed class CartItem : Entity
         return Ok();
     }
 
-    internal bool Suspend(CartItemSuspensionReason reason, DateTimeOffset now)
+    internal bool Suspend(SuspensionReason reason, DateTimeOffset now)
     {
-        if (!_suspensionReasons.Add(reason))
+        if (_suspensionReasons.Contains(reason))
             return false;
 
+        _suspensionReasons.Add(reason);
         UpdatedAt = now;
 
         return true;
     }
 
-    internal bool TryRestore(CartItemSuspensionReason reason, DateTimeOffset now)
+    internal bool TryRestore(SuspensionReason reason, DateTimeOffset now)
     {
         if (!_suspensionReasons.Remove(reason))
             return false;

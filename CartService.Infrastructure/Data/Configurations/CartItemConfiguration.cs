@@ -19,18 +19,11 @@ public sealed class CartItemConfiguration : IEntityTypeConfiguration<CartItem>
                 quantity => quantity.Value,
                 value => Quantity.Create(value).Value);
 
-        builder.OwnsMany(p => p.SuspensionReasons, s =>
-        {
-            s.WithOwner().HasForeignKey("ProductId");
-            s.ToTable("ProductSuspensionReasons", Schemas.CartWrite);
-
-            s.Property<int>("Id");
-            s.HasKey("Id");
-
-            s.Property(x => x.Reason)
-                .HasConversion<string>()
-                .HasMaxLength(100);
-        });
+        builder.PrimitiveCollection(x => x.SuspensionReasons)
+            .HasField("_suspensionReasons")
+            .ElementType()
+            .HasConversion<string>()
+            .HasMaxLength(100);
 
         builder.HasIndex(x => x.ProductId);
         builder.HasIndex(x => x.VariantId);

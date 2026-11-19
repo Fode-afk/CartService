@@ -3,5 +3,6 @@
 public enum SuspensionReason
 {
     OutOfStock,
-    Unpublished
+    Unpublished,
+    MarketUnavailable
 }

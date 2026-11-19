@@ -11,6 +11,7 @@ using CartService.Infrastructure.Messaging.Consumers;
 using CartService.Infrastructure.Messaging.IntegrationEvents;
 using CartService.Infrastructure.Observability;
 using Hangfire;
+using Hangfire.SqlServer;
 using MassTransit;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -74,14 +75,38 @@ public static class InfrastructureExtensions
            ?? throw new InvalidOperationException("Connection string 'Database' is missing");
 
         services.AddHangfire(config => config
-            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-            .UseSimpleAssemblyNameTypeSerializer()
-            .UseRecommendedSerializerSettings()
-            .UseSqlServerStorage(connectionString));
+           .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+           .UseSimpleAssemblyNameTypeSerializer()
+           .UseRecommendedSerializerSettings()
+           .UseSqlServerStorage(connectionString, new SqlServerStorageOptions
+           {
+               SchemaName = Schemas.Hangfire,
+               PrepareSchemaIfNecessary = true,
+               UseRecommendedIsolationLevel = true,
+               DisableGlobalLocks = true,
+               CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
+               SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
+               QueuePollInterval = TimeSpan.Zero
+           }));
 
         services.AddHangfireServer();
         services.AddScoped<ISuspendProductCartItemsJob, SuspendProductCartItemsJob>();
         services.AddScoped<ISuspendInventoryCartItemJob, SuspendInventoryCartItemJob>();
+        services.AddScoped<ISyncCartItemsMarketJob, SyncCartItemsMarketJob>();
+
+        services.AddOptions<AnonymousCartsCleanupOptions>()
+           .Bind(configuration.GetSection(AnonymousCartsCleanupOptions.SectionName))
+           .Validate(
+               o => Cronos.CronExpression.TryParse(o.CronExpression, Cronos.CronFormat.Standard, out _),
+               $"{nameof(AnonymousCartsCleanupOptions.CronExpression)} must be a valid 5-field cron expression.")
+           .Validate(o => o.RetentionPeriod > TimeSpan.Zero,
+               $"{nameof(AnonymousCartsCleanupOptions.RetentionPeriod)} must be greater than 0.")
+           .Validate(o => o.BatchSize > 0,
+               $"{nameof(AnonymousCartsCleanupOptions.BatchSize)} must be greater than 0.")
+           .ValidateOnStart();
+
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<AnonymousCartsCleanupOptions>>().Value);
+        services.AddScoped<ICleanupAnonymousCartsJob, CleanupAnonymousCartsJob>();
 
         return services;
     }

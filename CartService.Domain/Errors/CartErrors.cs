@@ -12,15 +12,25 @@ public static class CartErrors
         Error.NotFound(CartErrorCodes.NotFound,
             "Cart not found.");
 
-    public static Error ExchangeRateUnavailable() =>
-        Error.Internal(CartErrorCodes.ExchangeRateUnavailable,
-            "Exchange rate unavailable.");
+    public static Error NotAvailableInMarket() =>
+        Error.InvalidArgument(CartErrorCodes.NotAvailableInMarket,
+            "Product is not available in user's market.");
+
+    public static Error Conflict() =>
+        Error.Aborted(CartErrorCodes.Conflict,
+            "Conflict during save changes.");
+
+    public static Error NotAnonymous() =>
+        Error.InvalidArgument(CartErrorCodes.NotAnonymous,
+            "Cart is not anonymous.");
 }
 
 public static class CartErrorCodes
 {
     public const string DistinctItemsLimitReached = "Cart.DistinctItemsLimitReached";
     public const string NotFound = "Cart.NotFound";
-    public const string ExchangeRateUnavailable = "Cart.ExchangeRateUnavailable";
+    public const string NotAvailableInMarket = "Cart.NotAvailableInMarket";
+    public const string Conflict = "Cart.Conflict";
+    public const string NotAnonymous = "Cart.NotAnonymous";
     public const string InvalidId = "Cart.InvalidId";
 }

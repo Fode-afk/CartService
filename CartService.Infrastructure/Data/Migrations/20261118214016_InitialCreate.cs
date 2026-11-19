@@ -15,7 +15,7 @@ namespace CartService.Infrastructure.Data.Migrations
                 name: "cart_write");
 
             migrationBuilder.EnsureSchema(
-                name: "messaging");
+                name: "messaging_cart");
 
             migrationBuilder.CreateTable(
                 name: "Carts",
@@ -24,6 +24,8 @@ namespace CartService.Infrastructure.Data.Migrations
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     BuyerId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    Market = table.Column<string>(type: "nvarchar(2)", maxLength: 2, nullable: false),
+                    IsAnonymous = table.Column<bool>(type: "bit", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: true),
@@ -36,7 +38,7 @@ namespace CartService.Infrastructure.Data.Migrations
 
             migrationBuilder.CreateTable(
                 name: "InboxState",
-                schema: "messaging",
+                schema: "messaging_cart",
                 columns: table => new
                 {
                     Id = table.Column<long>(type: "bigint", nullable: false)
@@ -60,7 +62,7 @@ namespace CartService.Infrastructure.Data.Migrations
 
             migrationBuilder.CreateTable(
                 name: "OutboxState",
-                schema: "messaging",
+                schema: "messaging_cart",
                 columns: table => new
                 {
                     OutboxId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -83,6 +85,7 @@ namespace CartService.Infrastructure.Data.Migrations
                     ProductId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     VendorId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     IsVisiblePublicly = table.Column<bool>(type: "bit", nullable: false),
+                    Markets = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
                     Version = table.Column<long>(type: "bigint", nullable: false),
                     RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: true)
@@ -109,25 +112,6 @@ namespace CartService.Infrastructure.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ProductVariantPriceSnapshots",
-                schema: "cart_write",
-                columns: table => new
-                {
-                    PriceId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    ProductVariantId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    IsBase = table.Column<bool>(type: "bit", nullable: false),
-                    Currency = table.Column<string>(type: "nvarchar(3)", maxLength: 3, nullable: false),
-                    AmountMinor = table.Column<long>(type: "bigint", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
-                    Version = table.Column<long>(type: "bigint", nullable: false),
-                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ProductVariantPriceSnapshots", x => x.PriceId);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "ProductVariantSnapshots",
                 schema: "cart_write",
                 columns: table => new
@@ -151,6 +135,7 @@ namespace CartService.Infrastructure.Data.Migrations
                     ProductId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     VendorId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     Quantity = table.Column<int>(type: "int", nullable: false),
+                    SuspensionReasons = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     CartId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     RowVersion = table.Column<byte[]>(type: "varbinary(max)", nullable: true),
@@ -170,7 +155,7 @@ namespace CartService.Infrastructure.Data.Migrations
 
             migrationBuilder.CreateTable(
                 name: "OutboxMessages",
-                schema: "messaging",
+                schema: "messaging_cart",
                 columns: table => new
                 {
                     SequenceNumber = table.Column<long>(type: "bigint", nullable: false)
@@ -202,37 +187,15 @@ namespace CartService.Infrastructure.Data.Migrations
                     table.ForeignKey(
                         name: "FK_OutboxMessages_InboxState_InboxMessageId_InboxConsumerId",
                         columns: x => new { x.InboxMessageId, x.InboxConsumerId },
-                        principalSchema: "messaging",
+                        principalSchema: "messaging_cart",
                         principalTable: "InboxState",
                         principalColumns: new[] { "MessageId", "ConsumerId" });
                     table.ForeignKey(
                         name: "FK_OutboxMessages_OutboxState_OutboxId",
                         column: x => x.OutboxId,
-                        principalSchema: "messaging",
+                        principalSchema: "messaging_cart",
                         principalTable: "OutboxState",
                         principalColumn: "OutboxId");
-                });
-
-            migrationBuilder.CreateTable(
-                name: "ProductSuspensionReasons",
-                schema: "cart_write",
-                columns: table => new
-                {
-                    Id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("SqlServer:Identity", "1, 1"),
-                    Reason = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    ProductId = table.Column<Guid>(type: "uniqueidentifier", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ProductSuspensionReasons", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_ProductSuspensionReasons_CartItems_ProductId",
-                        column: x => x.ProductId,
-                        principalSchema: "cart_write",
-                        principalTable: "CartItems",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateIndex(
@@ -268,25 +231,25 @@ namespace CartService.Infrastructure.Data.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_InboxState_Delivered",
-                schema: "messaging",
+                schema: "messaging_cart",
                 table: "InboxState",
                 column: "Delivered");
 
             migrationBuilder.CreateIndex(
                 name: "IX_OutboxMessages_EnqueueTime",
-                schema: "messaging",
+                schema: "messaging_cart",
                 table: "OutboxMessages",
                 column: "EnqueueTime");
 
             migrationBuilder.CreateIndex(
                 name: "IX_OutboxMessages_ExpirationTime",
-                schema: "messaging",
+                schema: "messaging_cart",
                 table: "OutboxMessages",
                 column: "ExpirationTime");
 
             migrationBuilder.CreateIndex(
                 name: "IX_OutboxMessages_InboxMessageId_InboxConsumerId_SequenceNumber",
-                schema: "messaging",
+                schema: "messaging_cart",
                 table: "OutboxMessages",
                 columns: new[] { "InboxMessageId", "InboxConsumerId", "SequenceNumber" },
                 unique: true,
@@ -294,7 +257,7 @@ namespace CartService.Infrastructure.Data.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_OutboxMessages_OutboxId_SequenceNumber",
-                schema: "messaging",
+                schema: "messaging_cart",
                 table: "OutboxMessages",
                 columns: new[] { "OutboxId", "SequenceNumber" },
                 unique: true,
@@ -302,7 +265,7 @@ namespace CartService.Infrastructure.Data.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_OutboxState_Created",
-                schema: "messaging",
+                schema: "messaging_cart",
                 table: "OutboxState",
                 column: "Created");
 
@@ -311,27 +274,6 @@ namespace CartService.Infrastructure.Data.Migrations
                 schema: "cart_write",
                 table: "ProductSnapshots",
                 column: "VendorId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_ProductSuspensionReasons_ProductId",
-                schema: "cart_write",
-                table: "ProductSuspensionReasons",
-                column: "ProductId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_ProductVariantPriceSnapshots_ProductVariantId",
-                schema: "cart_write",
-                table: "ProductVariantPriceSnapshots",
-                column: "ProductVariantId",
-                unique: true,
-                filter: "[IsBase] = 1");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_ProductVariantPriceSnapshots_ProductVariantId_Currency",
-                schema: "cart_write",
-                table: "ProductVariantPriceSnapshots",
-                columns: new[] { "ProductVariantId", "Currency" },
-                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_ProductVariantSnapshots_ProductId",
@@ -344,15 +286,15 @@ namespace CartService.Infrastructure.Data.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "OutboxMessages",
-                schema: "messaging");
-
-            migrationBuilder.DropTable(
-                name: "ProductSnapshots",
+                name: "CartItems",
                 schema: "cart_write");
 
             migrationBuilder.DropTable(
-                name: "ProductSuspensionReasons",
+                name: "OutboxMessages",
+                schema: "messaging_cart");
+
+            migrationBuilder.DropTable(
+                name: "ProductSnapshots",
                 schema: "cart_write");
 
             migrationBuilder.DropTable(
@@ -360,28 +302,20 @@ namespace CartService.Infrastructure.Data.Migrations
                 schema: "cart_write");
 
             migrationBuilder.DropTable(
-                name: "ProductVariantPriceSnapshots",
-                schema: "cart_write");
-
-            migrationBuilder.DropTable(
                 name: "ProductVariantSnapshots",
-                schema: "cart_write");
-
-            migrationBuilder.DropTable(
-                name: "InboxState",
-                schema: "messaging");
-
-            migrationBuilder.DropTable(
-                name: "OutboxState",
-                schema: "messaging");
-
-            migrationBuilder.DropTable(
-                name: "CartItems",
                 schema: "cart_write");
 
             migrationBuilder.DropTable(
                 name: "Carts",
                 schema: "cart_write");
+
+            migrationBuilder.DropTable(
+                name: "InboxState",
+                schema: "messaging_cart");
+
+            migrationBuilder.DropTable(
+                name: "OutboxState",
+                schema: "messaging_cart");
         }
     }
 }

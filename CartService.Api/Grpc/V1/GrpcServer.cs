@@ -19,7 +19,8 @@ internal sealed class GrpcServer(ISender sender) : Protos.CartService.CartServic
         var result = await sender.Send(new AddCartItemCommand(
             Guid.Parse(request.BuyerId),
             Guid.Parse(request.VariantId),
-            request.Quantity), context.CancellationToken);
+            request.Quantity,
+            request.Market), context.CancellationToken);
         result.ThrowIfFailure();
 
         return await GetCart(request.BuyerId, context.CancellationToken);

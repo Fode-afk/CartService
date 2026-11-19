@@ -1,6 +1,8 @@
 ﻿using CartService.Domain.Models;
+using CartService.Infrastructure.Data.Converters;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using migApp.Shared.Domain.ValueObjects;
 
 namespace CartService.Infrastructure.Data.Configurations;
 
@@ -14,7 +16,13 @@ public sealed class CartConfiguration : IEntityTypeConfiguration<Cart>
 
         builder.HasIndex(x => x.BuyerId).IsUnique();
 
+        builder.Property(x => x.IsAnonymous).IsRequired();
+
         builder.Property(x => x.CreatedAt).IsRequired();
+
+        builder.Property(p => p.Market)
+            .HasMaxLength(Market.CodeLength)
+            .HasConversion(new MarketConverter());
 
         builder.HasMany(x => x.Items)
             .WithOne()

@@ -1,5 +1,5 @@
-﻿using migApp.Shared.Domain.Primitives;
+﻿using CartService.Domain.Primitives;
 
 namespace CartService.Domain.DomainEvents;
 
-public sealed record CartItemsRestoredDomainEvent(Guid BuyerId) : IDomainEvent;
+public sealed record CartItemsRestoredDomainEvent(Guid BuyerId) : ICartCacheInvalidatingEvent;

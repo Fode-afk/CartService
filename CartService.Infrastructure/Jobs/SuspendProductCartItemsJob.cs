@@ -1,75 +1,57 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Application.Interfaces.Jobs;
 using CartService.Application.Interfaces.Metrics;
-using CartService.Application.Logging;
 using CartService.Domain.Enums;
-using CartService.Domain.Models;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace CartService.Infrastructure.Jobs;
 
 internal sealed class SuspendProductCartItemsJob(
-    IAppDbContext context, 
+    IAppDbContext context,
     ICartMetrics metrics,
-    ILogger<SuspendProductCartItemsJob> logger,
     TimeProvider timeProvider) : ISuspendProductCartItemsJob
 {
+    private const int BatchSize = 100;
+
     public async Task Execute(Guid productId, bool isVisiblePublicly, CancellationToken cancellationToken = default)
     {
-        var suspensionReason = new CartItemSuspensionReason(SuspensionReason.Unpublished);
-
-        const int batchSize = 100;
-        var offset = 0;
+        var reason = SuspensionReason.Unpublished;
+        var lastId = Guid.Empty;
 
         while (true)
         {
             var carts = await context.Carts
                 .Include(c => c.Items)
-                .Where(c => c.Items.Any(i => i.ProductId == productId))
-                .OrderBy(p => p.Id)
-                .Skip(offset)
-                .Take(batchSize)
+                .Where(c => c.Id > lastId && c.Items.Any(i => i.ProductId == productId))
+                .OrderBy(c => c.Id)
+                .Take(BatchSize)
                 .ToListAsync(cancellationToken);
 
             if (carts.Count == 0)
                 break;
 
+            lastId = carts[^1].Id;
+
+            var now = timeProvider.GetUtcNow();
+            var changedCount = 0;
+
             foreach (var cart in carts)
+                changedCount += cart.SetProductItemsSuspension(productId, reason, suspend: !isVisiblePublicly, now);
+
+            if (changedCount > 0)
             {
-                if (!isVisiblePublicly)
-                {
-                    var result = cart.SuspendItems(     
-                        productId,
-                        suspensionReason,
-                        timeProvider.GetUtcNow());
+                await context.SaveChangesAsync(cancellationToken);
 
-                    if (result.IsSuccess)
-                        metrics.RecordCartItemsSuspended(suspensionReason.Reason.ToString());
-                    else 
-                        logger.CartItemsSuspendFailed(cart.Id, result.Error.Message);
-                }
+                if (isVisiblePublicly)
+                    metrics.RecordCartItemsRestored(changedCount);
                 else
-                {
-                    var result = cart.TryRestoreItems(
-                        productId,
-                        suspensionReason,
-                        timeProvider.GetUtcNow());
-
-                    if (result.IsSuccess)
-                        metrics.RecordCartItemsRestored();
-                    else
-                        logger.CartItemsRestoreFailed(cart.Id, result.Error.Message);
-                }
+                    metrics.RecordCartItemsSuspended(changedCount, reason.ToString());
             }
 
-            await context.SaveChangesAsync(cancellationToken);
-
-            if (carts.Count < batchSize)
-                break;
-
-            offset += batchSize;
             context.ClearChangeTracker();
+
+            if (carts.Count < BatchSize)
+                break;
         }
     }
 }

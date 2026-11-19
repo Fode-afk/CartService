@@ -21,6 +21,7 @@ message AddCartItemRequest {
     string buyer_id = 1;
     string variant_id = 2;
     int32 quantity = 3;
+    string market = 4;
 }
 
 message ChangeCartItemQuantityRequest {

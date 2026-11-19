@@ -4,7 +4,7 @@ namespace CartService.Domain.Errors;
 
 public static class ProductSnapshotErrors
 {
-    public static Error NotFound() => 
+    public static Error NotFound() =>
         Error.NotFound(ProductSnapshotErrorCodes.NotFound,
             "Product snapshot not found.");
 }

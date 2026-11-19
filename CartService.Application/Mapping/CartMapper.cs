@@ -8,7 +8,7 @@ internal static class CartMapper
     public static CartDto ToDto(this Cart cart) =>
         new(
             cart.Id,
-            [..cart.Items.Select(i => i.ToDto())]);
+            [.. cart.Items.Select(i => i.ToDto())]);
 
     public static CartItemDto ToDto(this CartItem cartItem) =>
         new(
@@ -17,5 +17,5 @@ internal static class CartMapper
             cartItem.VendorId,
             cartItem.Quantity.Value,
             cartItem.IsAvailable,
-            [.. cartItem.SuspensionReasons.Select(r => r.Reason.ToString())]);
+            [.. cartItem.SuspensionReasons.Select(r => r.ToString())]);
 }

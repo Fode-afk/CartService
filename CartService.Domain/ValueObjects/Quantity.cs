@@ -8,11 +8,10 @@ namespace CartService.Domain.ValueObjects;
 public sealed class Quantity : ValueObject, IComparable<Quantity>
 {
     public int Value { get; }
-    private Quantity(int value) =>
-        Value = value;
+    private Quantity(int value) => Value = value;
 
     public static IResult<Quantity> Create(int value) =>
-        value < 0 ? 
+        value < 0 ?
             Fail<Quantity>(QuantityErrors.Negative()) :
             Ok(new Quantity(value));
 
@@ -32,10 +31,7 @@ public sealed class Quantity : ValueObject, IComparable<Quantity>
         return Value.CompareTo(other.Value);
     }
 
-    public override IEnumerable<object> GetAtomicValues()
-    {
-        yield return Value;
-    }
+    public override IEnumerable<object> GetAtomicValues() => [Value];
 
     public override string ToString() => Value.ToString();
 

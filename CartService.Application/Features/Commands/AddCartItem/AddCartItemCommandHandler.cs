@@ -1,8 +1,10 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Domain.Errors;
+using CartService.Domain.Models;
 using CartService.Domain.ValueObjects;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using migApp.Shared.Domain.ValueObjects;
 using migApp.Shared.Results;
 using static migApp.Shared.Results.ResultFactory;
 
@@ -14,12 +16,27 @@ public sealed class AddCartItemCommandHandler(
 {
     public async Task<IResult> Handle(AddCartItemCommand request, CancellationToken cancellationToken)
     {
+        var quantityResult = Quantity.Create(request.Quantity);
+
+        if (quantityResult.IsFailure)
+            return quantityResult;
+
         var cart = await context.Carts
             .Include(c => c.Items)
             .FirstOrDefaultAsync(c => c.BuyerId == request.BuyerId, cancellationToken);
 
+        var now = timeProvider.GetUtcNow();
+        var isNewCart = cart is null;
+
         if (cart == null)
-            return Fail(CartErrors.NotFound());
+        {
+            var marketResult = Market.Create(request.Market);
+            if (marketResult.IsFailure)
+                return marketResult;
+
+            cart = Cart.Create(request.BuyerId, marketResult.Value, isAnonymous: true, now);
+            context.Carts.Add(cart);
+        }
 
         var variantSnapshot = await context.ProductVariantSnapshots
             .AsNoTracking()
@@ -35,11 +52,6 @@ public sealed class AddCartItemCommandHandler(
         if (productSnapshot == null || !productSnapshot.IsVisiblePublicly)
             return Fail(ProductSnapshotErrors.NotFound());
 
-        var quantityResult = Quantity.Create(request.Quantity);
-
-        if (quantityResult.IsFailure)
-            return quantityResult;
-
         var productVariantInventorySnapshot = await context.ProductVariantInventorySnapshots
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.ProductVariantId == request.VariantId, cancellationToken);
@@ -50,15 +62,23 @@ public sealed class AddCartItemCommandHandler(
         var result = cart.AddItem(
             request.VariantId,
             productSnapshot.ProductId,
+            productSnapshot.Markets,
             productSnapshot.VendorId,
             quantityResult.Value,
             productVariantInventorySnapshot.AvailableQuantity,
-            timeProvider.GetUtcNow());
+            now);
 
         if (result.IsFailure)
             return result;
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException) when (isNewCart)
+        {
+            return Fail(CartErrors.Conflict());
+        }
 
         return Ok();
     }

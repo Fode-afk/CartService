@@ -12,6 +12,7 @@ public sealed class CartServiceMetrics : IDisposable, ICartMetrics
     private readonly Counter<long> _itemPriceSynced;
     private readonly Counter<long> _cartItemsRestored;
     private readonly Counter<long> _cartItemsSuspended;
+    private readonly Counter<long> _cartNotFound;
 
     private readonly Counter<long> _handlerErrors;
     private readonly Histogram<double> _handlerDuration;
@@ -35,6 +36,9 @@ public sealed class CartServiceMetrics : IDisposable, ICartMetrics
         _cartItemsSuspended = _meter.CreateCounter<long>(
             "cart.cart_items.suspended");
 
+        _cartNotFound = _meter.CreateCounter<long>(
+            "cart.not_found");
+
         _handlerErrors = _meter.CreateCounter<long>(
             "cart.handlers.errors");
 
@@ -55,10 +59,12 @@ public sealed class CartServiceMetrics : IDisposable, ICartMetrics
 
     public void RecordItemPriceSynced() => _itemPriceSynced.Add(1);
 
-    public void RecordCartItemsSuspended(string reason) =>
-        _cartItemsSuspended.Add(1, new KeyValuePair<string, object?>("reason", reason));
+    public void RecordCartItemsSuspended(int count, string reason) =>
+        _cartItemsSuspended.Add(count, new KeyValuePair<string, object?>("reason", reason));
 
-    public void RecordCartItemsRestored() => _cartItemsRestored.Add(1);
+    public void RecordCartItemsRestored(int count) => _cartItemsRestored.Add(count);
+
+    public void RecordCartNotFound() => _cartNotFound.Add(1);
 
     public void RecordHandlerError(string handlerName, string handlerType) =>
         _handlerErrors.Add(1,

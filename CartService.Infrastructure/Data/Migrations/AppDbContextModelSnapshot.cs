@@ -35,6 +35,14 @@ namespace CartService.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<bool>("IsAnonymous")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Market")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -71,6 +79,10 @@ namespace CartService.Infrastructure.Data.Migrations
                     b.Property<byte[]>("RowVersion")
                         .HasColumnType("varbinary(max)");
 
+                    b.PrimitiveCollection<string>("SuspensionReasons")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -104,6 +116,10 @@ namespace CartService.Infrastructure.Data.Migrations
 
                     b.Property<bool>("IsVisiblePublicly")
                         .HasColumnType("bit");
+
+                    b.PrimitiveCollection<string>("Markets")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -149,49 +165,6 @@ namespace CartService.Infrastructure.Data.Migrations
                     b.HasKey("ProductVariantId");
 
                     b.ToTable("ProductVariantInventorySnapshots", "cart_write");
-                });
-
-            modelBuilder.Entity("CartService.Domain.Snapshots.ProductVariantPriceSnapshot", b =>
-                {
-                    b.Property<Guid>("PriceId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<long>("AmountMinor")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("Currency")
-                        .IsRequired()
-                        .HasMaxLength(3)
-                        .HasColumnType("nvarchar(3)");
-
-                    b.Property<bool>("IsBase")
-                        .HasColumnType("bit");
-
-                    b.Property<Guid>("ProductVariantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<long>("Version")
-                        .HasColumnType("bigint");
-
-                    b.HasKey("PriceId");
-
-                    b.HasIndex("ProductVariantId")
-                        .IsUnique()
-                        .HasFilter("[IsBase] = 1");
-
-                    b.HasIndex("ProductVariantId", "Currency")
-                        .IsUnique();
-
-                    b.ToTable("ProductVariantPriceSnapshots", "cart_write");
                 });
 
             modelBuilder.Entity("CartService.Domain.Snapshots.ProductVariantSnapshot", b =>
@@ -259,7 +232,7 @@ namespace CartService.Infrastructure.Data.Migrations
 
                     b.HasIndex("Delivered");
 
-                    b.ToTable("InboxState", "messaging");
+                    b.ToTable("InboxState", "messaging_cart");
                 });
 
             modelBuilder.Entity("MassTransit.EntityFrameworkCoreIntegration.OutboxMessage", b =>
@@ -352,7 +325,7 @@ namespace CartService.Infrastructure.Data.Migrations
                         .IsUnique()
                         .HasFilter("[InboxMessageId] IS NOT NULL AND [InboxConsumerId] IS NOT NULL");
 
-                    b.ToTable("OutboxMessages", "messaging");
+                    b.ToTable("OutboxMessages", "messaging_cart");
                 });
 
             modelBuilder.Entity("MassTransit.EntityFrameworkCoreIntegration.OutboxState", b =>
@@ -382,7 +355,7 @@ namespace CartService.Infrastructure.Data.Migrations
 
                     b.HasIndex("Created");
 
-                    b.ToTable("OutboxState", "messaging");
+                    b.ToTable("OutboxState", "messaging_cart");
                 });
 
             modelBuilder.Entity("CartService.Domain.Models.CartItem", b =>
@@ -392,34 +365,6 @@ namespace CartService.Infrastructure.Data.Migrations
                         .HasForeignKey("CartId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.OwnsMany("CartService.Domain.Models.CartItemSuspensionReason", "SuspensionReasons", b1 =>
-                        {
-                            b1.Property<int>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("int");
-
-                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
-
-                            b1.Property<Guid>("ProductId")
-                                .HasColumnType("uniqueidentifier");
-
-                            b1.Property<string>("Reason")
-                                .IsRequired()
-                                .HasMaxLength(100)
-                                .HasColumnType("nvarchar(100)");
-
-                            b1.HasKey("Id");
-
-                            b1.HasIndex("ProductId");
-
-                            b1.ToTable("ProductSuspensionReasons", "cart_write");
-
-                            b1.WithOwner()
-                                .HasForeignKey("ProductId");
-                        });
-
-                    b.Navigation("SuspensionReasons");
                 });
 
             modelBuilder.Entity("MassTransit.EntityFrameworkCoreIntegration.OutboxMessage", b =>

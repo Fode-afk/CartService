@@ -18,7 +18,7 @@ public sealed class AddProductVariantSnapshotCommandHandler(IAppDbContext contex
             new Domain.Snapshots.ProductVariantSnapshot
             {
                 ProductVariantId = request.ProductVariantId,
-                ProductId = request.ProductId           
+                ProductId = request.ProductId
             });
 
         await context.SaveChangesAsync(cancellationToken);
