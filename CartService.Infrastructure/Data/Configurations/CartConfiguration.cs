@@ -14,15 +14,18 @@ public sealed class CartConfiguration : IEntityTypeConfiguration<Cart>
 
         builder.HasKey(x => x.Id);
 
-        builder.HasIndex(x => x.BuyerId).IsUnique();
+        builder.Property(x => x.BuyerId)
+            .IsRequired();
 
-        builder.Property(x => x.IsAnonymous).IsRequired();
+        builder.Property(x => x.IsAnonymous)
+            .IsRequired();
 
-        builder.Property(x => x.CreatedAt).IsRequired();
-
-        builder.Property(p => p.Market)
+        builder.Property(x => x.Market)
             .HasMaxLength(Market.CodeLength)
             .HasConversion(new MarketConverter());
+
+        builder.Property(x => x.CreatedAt)
+            .IsRequired();
 
         builder.HasMany(x => x.Items)
             .WithOne()
@@ -33,8 +36,7 @@ public sealed class CartConfiguration : IEntityTypeConfiguration<Cart>
         builder.Navigation(x => x.Items)
             .UsePropertyAccessMode(PropertyAccessMode.Field);
 
-        builder.Property(c => c.RowVersion)
-          .IsRowVersion()
+        builder.Property(x => x.Version)
           .IsConcurrencyToken();
     }
 }

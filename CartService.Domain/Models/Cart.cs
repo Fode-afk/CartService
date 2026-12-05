@@ -1,15 +1,13 @@
 ﻿using CartService.Domain.DomainEvents;
 using CartService.Domain.Enums;
 using CartService.Domain.Errors;
-using CartService.Domain.ValueObjects;
 using migApp.Shared.Domain.Primitives;
 using migApp.Shared.Domain.ValueObjects;
 using migApp.Shared.Results;
-using static migApp.Shared.Results.ResultFactory;
 
 namespace CartService.Domain.Models;
 
-public sealed class Cart : AggregateRoot
+public sealed class Cart : AggregateRoot, IVersioned
 {
     private Cart() : base(Guid.Empty) { }
     private Cart(
@@ -38,6 +36,8 @@ public sealed class Cart : AggregateRoot
 
     public DateTimeOffset CreatedAt { get; }
     public DateTimeOffset? UpdatedAt { get; private set; }
+
+    public long Version { get; private set; } = 0;
 
     public static Cart Create(
         Guid buyerId,
@@ -71,7 +71,7 @@ public sealed class Cart : AggregateRoot
         var outcome = ApplyMarketAvailability(productMarkets, reason, now);
 
         UpdatedAt = now;
-        IncreaseVersion();
+        Version++;
 
         RaiseDomainEvent(new CartMarketUpdatedDomainEvent(BuyerId));
         RaiseItemsEvents(outcome);
@@ -136,12 +136,12 @@ public sealed class Cart : AggregateRoot
             return;
 
         UpdatedAt = now;
-        IncreaseVersion();
+        Version++;
 
         RaiseDomainEvent(new CartMergedDomainEvent(BuyerId));
     }
 
-    public IResult AddItem(
+    public Result AddItem(
         Guid variantId,
         Guid productId,
         IReadOnlyList<Market> availableMarkets,
@@ -163,19 +163,18 @@ public sealed class Cart : AggregateRoot
                 return result;
 
             UpdatedAt = now;
-
-            IncreaseVersion();
+            Version++;
 
             RaiseDomainEvent(new CartItemQuantityChangedDomainEvent(BuyerId));
 
-            return Ok();
+            return Result.Ok();
         }
 
         if (!availableMarkets.Contains(Market))
-            return Fail(CartErrors.NotAvailableInMarket());
+            return CartErrors.NotAvailableInMarket();
 
         if (_items.Count >= MaxDistinctItems)
-            return Fail(CartErrors.DistinctItemsLimitReached(MaxDistinctItems));
+            return CartErrors.DistinctItemsLimitReached(MaxDistinctItems);
 
         var itemResult = CartItem.Create(
             variantId,
@@ -191,15 +190,14 @@ public sealed class Cart : AggregateRoot
         _items.Add(itemResult.Value);
 
         UpdatedAt = now;
-
-        IncreaseVersion();
+        Version++;
 
         RaiseDomainEvent(new CartItemAddedDomainEvent(BuyerId));
 
-        return Ok();
+        return Result.Ok();
     }
 
-    public IResult ChangeQuantity(
+    public Result ChangeQuantity(
         Guid variantId,
         Quantity quantity,
         Quantity availableQuantity,
@@ -208,19 +206,18 @@ public sealed class Cart : AggregateRoot
         var item = _items.FirstOrDefault(i => i.VariantId == variantId);
 
         if (item is null)
-            return Fail(CartItemErrors.NotFound());
+            return CartItemErrors.NotFound();
 
         if (quantity.Value == 0)
         {
             _items.Remove(item);
 
             UpdatedAt = now;
-
-            IncreaseVersion();
+            Version++;
 
             RaiseDomainEvent(new CartItemRemovedDomainEvent(BuyerId));
 
-            return Ok();
+            return Result.Ok();
         }
 
         var result = item.SetQuantity(quantity, availableQuantity, now);
@@ -229,62 +226,58 @@ public sealed class Cart : AggregateRoot
             return result;
 
         UpdatedAt = now;
-
-        IncreaseVersion();
+        Version++;
 
         RaiseDomainEvent(new CartItemQuantityChangedDomainEvent(BuyerId));
 
-        return Ok();
+        return Result.Ok();
     }
 
-    public IResult RemoveItem(Guid variantId, DateTimeOffset now)
+    public Result RemoveItem(Guid variantId, DateTimeOffset now)
     {
         var item = _items.FirstOrDefault(i => i.VariantId == variantId);
 
         if (item is null)
-            return Fail(CartItemErrors.NotFound());
+            return CartItemErrors.NotFound();
 
         _items.Remove(item);
 
         UpdatedAt = now;
-
-        IncreaseVersion();
+        Version++;
 
         RaiseDomainEvent(new CartItemRemovedDomainEvent(BuyerId));
 
-        return Ok();
+        return Result.Ok();
     }
 
-    public IResult Clear(DateTimeOffset now)
+    public Result Clear(DateTimeOffset now)
     {
         if (IsEmpty)
-            return Ok();
+            return Result.Ok();
 
         _items.Clear();
 
         UpdatedAt = now;
-
-        IncreaseVersion();
+        Version++;
 
         RaiseDomainEvent(new CartClearedDomainEvent(BuyerId));
 
-        return Ok();
+        return Result.Ok();
     }
 
-    public IResult RemoveUnavailable(DateTimeOffset now)
+    public Result RemoveUnavailable(DateTimeOffset now)
     {
         var removed = _items.RemoveAll(i => !i.IsAvailable);
 
         if (removed == 0)
-            return Ok();
+            return Result.Ok();
 
         UpdatedAt = now;
-
-        IncreaseVersion();
+        Version++;
 
         RaiseDomainEvent(new CartItemsRemovedUnavailableDomainEvent(BuyerId));
 
-        return Ok();
+        return Result.Ok();
     }
 
     public MarketSyncOutcome SyncMarketAvailability(
@@ -298,7 +291,7 @@ public sealed class Cart : AggregateRoot
             return outcome;
 
         UpdatedAt = now;
-        IncreaseVersion();
+        Version++;
 
         RaiseItemsEvents(outcome);
 
@@ -358,7 +351,7 @@ public sealed class Cart : AggregateRoot
             return false;
 
         UpdatedAt = now;
-        IncreaseVersion();
+        Version++;
 
         RaiseDomainEvent(suspend
             ? new CartItemSuspendedDomainEvent(BuyerId)
@@ -383,7 +376,7 @@ public sealed class Cart : AggregateRoot
             return 0;
 
         UpdatedAt = now;
-        IncreaseVersion();
+        Version++;
 
         RaiseDomainEvent(suspend
             ? new CartItemsSuspendedDomainEvent(BuyerId)

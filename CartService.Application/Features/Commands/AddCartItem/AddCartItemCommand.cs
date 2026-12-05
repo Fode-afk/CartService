@@ -7,4 +7,4 @@ public sealed record AddCartItemCommand(
     Guid BuyerId,
     Guid VariantId,
     int Quantity,
-    string Market) : IRequest<IResult>;
+    string Market) : IRequest<Result>;

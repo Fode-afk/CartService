@@ -2,11 +2,11 @@
 using CartService.Application.Interfaces.Jobs;
 using CartService.Application.Interfaces.Metrics;
 using CartService.Domain.Exceptions;
-using CartService.Domain.ValueObjects;
 using Hangfire;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using migApp.Shared.Domain.ValueObjects;
 
 namespace CartService.Application.Features.IntegrationEventHandlers.ProductVariantInventorySnapshot.UpdateProductVariantInventorySnapshot;
 
@@ -28,12 +28,6 @@ public sealed class UpdateProductVariantInventorySnapshotCommandHandler(
             throw new SnapshotNotFoundException("ProductVariantInventory", request.ProductVariantId);
         }
 
-        if (request.Version <= snapshot.Version)
-        {
-            metrics.RecordSnapshotOutdated(nameof(UpdateProductVariantInventorySnapshotCommand));
-            return;
-        }
-
         var quantityResult = Quantity.Create(request.AvailableQuantity);
 
         if (quantityResult.IsFailure)
@@ -49,9 +43,16 @@ public sealed class UpdateProductVariantInventorySnapshotCommandHandler(
 
         await using var transaction = await context.BeginTransactionAsync(cancellationToken);
 
-        snapshot.AvailableQuantity = quantityResult.Value;
-        snapshot.Version = request.Version;
-        snapshot.UpdatedAt = timeProvider.GetUtcNow();
+        var applied = snapshot.TryApply(
+            quantityResult.Value,
+            timeProvider.GetUtcNow(),
+            request.Version);
+
+        if (!applied)
+        {
+            metrics.RecordSnapshotOutdated(nameof(UpdateProductVariantInventorySnapshotCommand));
+            return;
+        }
 
         await context.SaveChangesAsync(cancellationToken);
 

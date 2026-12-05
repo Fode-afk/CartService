@@ -7,15 +7,14 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using migApp.Shared.Results;
 using ZiggyCreatures.Caching.Fusion;
-using static migApp.Shared.Results.ResultFactory;
 
 namespace CartService.Application.Features.Queries.GetCart;
 
 public sealed class GetCartQueryHandler(
     IAppDbContext context,
-    IFusionCache cache) : IRequestHandler<GetCartQuery, IResult<CartDto>>
+    IFusionCache cache) : IRequestHandler<GetCartQuery, Result<CartDto>>
 {
-    public async Task<IResult<CartDto>> Handle(GetCartQuery request, CancellationToken cancellationToken)
+    public async Task<Result<CartDto>> Handle(GetCartQuery request, CancellationToken cancellationToken)
     {
         var cart = await cache.GetOrSetAsync(
             CacheKeys.CartByBuyerId(request.BuyerId),
@@ -26,7 +25,7 @@ public sealed class GetCartQueryHandler(
             token: cancellationToken);
 
         return cart is null ?
-            Fail<CartDto>(CartErrors.NotFound()) :
-            Ok(cart.ToDto());
+            CartErrors.NotFound() :
+            cart.ToDto();
     }
 }

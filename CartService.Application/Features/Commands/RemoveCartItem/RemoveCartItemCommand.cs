@@ -5,4 +5,4 @@ namespace CartService.Application.Features.Commands.RemoveCartItem;
 
 public sealed record RemoveCartItemCommand(
     Guid BuyerId,
-    Guid VariantId) : IRequest<IResult>;
+    Guid VariantId) : IRequest<Result>;

@@ -5,15 +5,14 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using migApp.Shared.Domain.ValueObjects;
 using migApp.Shared.Results;
-using static migApp.Shared.Results.ResultFactory;
 
 namespace CartService.Application.Features.Commands.MergeCart;
 
 public sealed class MergeCartCommandHandler(
     IAppDbContext context,
-    TimeProvider timeProvider) : IRequestHandler<MergeCartCommand, IResult>
+    TimeProvider timeProvider) : IRequestHandler<MergeCartCommand, Result>
 {
-    public async Task<IResult> Handle(MergeCartCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(MergeCartCommand request, CancellationToken cancellationToken)
     {
         var userCart = await context.Carts
             .Include(c => c.Items)
@@ -24,16 +23,16 @@ public sealed class MergeCartCommandHandler(
            .FirstOrDefaultAsync(c => c.BuyerId == request.AnonymousBuyerId, cancellationToken);
 
         if (guestCart is null || guestCart.IsEmpty)
-            return Ok();
+            return Result.Ok();
 
         if (!guestCart.IsAnonymous)
-            return Fail(CartErrors.NotAnonymous());
+            return CartErrors.NotAnonymous();
 
         if (guestCart.IsEmpty)
         {
             context.Carts.Remove(guestCart);
             await context.SaveChangesAsync(cancellationToken);
-            return Ok();
+            return Result.Ok();
         }
 
         var now = timeProvider.GetUtcNow();
@@ -67,6 +66,6 @@ public sealed class MergeCartCommandHandler(
 
         await context.SaveChangesAsync(cancellationToken);
 
-        return Ok();
+        return Result.Ok();
     }
 }

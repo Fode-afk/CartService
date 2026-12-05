@@ -1,7 +1,7 @@
 ﻿using CartService.Domain.Snapshots;
-using CartService.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using migApp.Shared.Domain.ValueObjects;
 
 namespace CartService.Infrastructure.Data.Configurations;
 
@@ -18,8 +18,7 @@ internal sealed class ProductVariantInventorySnapshotConfiguration : IEntityType
                 quantity => quantity.Value,
                 value => Quantity.Create(value).Value);
 
-        builder.Property<byte[]>("RowVersion")
-           .IsRowVersion()
+        builder.Property(x => x.Version)
            .IsConcurrencyToken();
     }
 }

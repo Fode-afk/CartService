@@ -1,20 +1,18 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Domain.Errors;
 using CartService.Domain.Models;
-using CartService.Domain.ValueObjects;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using migApp.Shared.Domain.ValueObjects;
 using migApp.Shared.Results;
-using static migApp.Shared.Results.ResultFactory;
 
 namespace CartService.Application.Features.Commands.AddCartItem;
 
 public sealed class AddCartItemCommandHandler(
     IAppDbContext context,
-    TimeProvider timeProvider) : IRequestHandler<AddCartItemCommand, IResult>
+    TimeProvider timeProvider) : IRequestHandler<AddCartItemCommand, Result>
 {
-    public async Task<IResult> Handle(AddCartItemCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(AddCartItemCommand request, CancellationToken cancellationToken)
     {
         var quantityResult = Quantity.Create(request.Quantity);
 
@@ -43,21 +41,21 @@ public sealed class AddCartItemCommandHandler(
             .FirstOrDefaultAsync(v => v.ProductVariantId == request.VariantId, cancellationToken);
 
         if (variantSnapshot == null)
-            return Fail(ProductVariantSnapshotErrors.NotFound());
+            return ProductVariantSnapshotErrors.NotFound();
 
         var productSnapshot = await context.ProductSnapshots
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.ProductId == variantSnapshot.ProductId, cancellationToken);
 
         if (productSnapshot == null || !productSnapshot.IsVisiblePublicly)
-            return Fail(ProductSnapshotErrors.NotFound());
+            return ProductSnapshotErrors.NotFound();
 
         var productVariantInventorySnapshot = await context.ProductVariantInventorySnapshots
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.ProductVariantId == request.VariantId, cancellationToken);
 
         if (productVariantInventorySnapshot == null)
-            return Fail(ProductVariantInventorySnapshotErrors.NotFound());
+            return ProductVariantInventorySnapshotErrors.NotFound();
 
         var result = cart.AddItem(
             request.VariantId,
@@ -77,9 +75,9 @@ public sealed class AddCartItemCommandHandler(
         }
         catch (DbUpdateException) when (isNewCart)
         {
-            return Fail(CartErrors.Conflict());
+            return CartErrors.Conflict();
         }
 
-        return Ok();
+        return Result.Ok();
     }
 }

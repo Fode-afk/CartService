@@ -16,15 +16,15 @@ public sealed class AddProductSnapshotCommandHandler(
         if (exists)
             return;
 
-        context.ProductSnapshots.Add(
-            new Domain.Snapshots.ProductSnapshot
-            {
-                ProductId = request.ProductId,
-                VendorId = request.VendorId,
-                IsVisiblePublicly = request.IsVisiblePublicly,
-                UpdatedAt = timeProvider.GetUtcNow(),
-                Version = request.Version
-            });
+        var product = new Domain.Snapshots.ProductSnapshot(
+            request.ProductId,
+            request.VendorId,
+            request.IsVisiblePublicly,
+            timeProvider.GetUtcNow(),
+            request.Version);
+
+
+        context.ProductSnapshots.Add(product);
 
         await context.SaveChangesAsync(cancellationToken);
     }

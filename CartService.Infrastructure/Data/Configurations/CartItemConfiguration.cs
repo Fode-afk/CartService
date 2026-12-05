@@ -1,7 +1,7 @@
 ﻿using CartService.Domain.Models;
-using CartService.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using migApp.Shared.Domain.ValueObjects;
 
 namespace CartService.Infrastructure.Data.Configurations;
 
@@ -18,6 +18,9 @@ public sealed class CartItemConfiguration : IEntityTypeConfiguration<CartItem>
             .HasConversion(
                 quantity => quantity.Value,
                 value => Quantity.Create(value).Value);
+
+        builder.Property(x => x.AddedAt)
+            .IsRequired();
 
         builder.PrimitiveCollection(x => x.SuspensionReasons)
             .HasField("_suspensionReasons")

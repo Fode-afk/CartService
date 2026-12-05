@@ -2,12 +2,41 @@
 
 namespace CartService.Domain.Snapshots;
 
-public sealed class ProductSnapshot
+public sealed class ProductSnapshot(
+    Guid productId,
+    Guid vendorId,
+    bool isVisiblePublicly,
+    DateTimeOffset updatedAt,
+    long version)
 {
-    public Guid ProductId { get; init; }
-    public Guid VendorId { get; init; }
-    public bool IsVisiblePublicly { get; set; }
-    public List<Market> Markets { get; set; } = [];
-    public DateTimeOffset UpdatedAt { get; set; }
-    public long Version { get; set; }
+    public Guid ProductId { get; } = productId;
+    public Guid VendorId { get; } = vendorId;
+    public bool IsVisiblePublicly { get; private set; } = isVisiblePublicly;
+    public List<Market> Markets { get; private set; } = [];
+    public DateTimeOffset UpdatedAt { get; private set; } = updatedAt;
+    public long Version { get; private set; } = version;
+
+    public bool TryApply(bool isVisiblePublicly, DateTimeOffset updatedAt, long version)
+    {
+        if (version <= Version)
+            return false;
+
+        IsVisiblePublicly = isVisiblePublicly;
+        UpdatedAt = updatedAt;
+        Version = version;
+
+        return true;
+    }
+
+    public bool TryApply(List<Market> markets, DateTimeOffset updatedAt, long version)
+    {
+        if (version <= Version)
+            return false;
+
+        Markets = markets;
+        UpdatedAt = updatedAt;
+        Version = version;
+
+        return true;
+    }
 }

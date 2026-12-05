@@ -14,12 +14,7 @@ public sealed class AddProductVariantSnapshotCommandHandler(IAppDbContext contex
         if (exists)
             return;
 
-        context.ProductVariantSnapshots.Add(
-            new Domain.Snapshots.ProductVariantSnapshot
-            {
-                ProductVariantId = request.ProductVariantId,
-                ProductId = request.ProductId
-            });
+        context.ProductVariantSnapshots.Add(new Domain.Snapshots.ProductVariantSnapshot(request.ProductVariantId, request.ProductId));
 
         await context.SaveChangesAsync(cancellationToken);
     }

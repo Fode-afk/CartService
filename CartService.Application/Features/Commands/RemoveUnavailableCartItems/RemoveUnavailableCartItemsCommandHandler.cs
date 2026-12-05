@@ -3,22 +3,21 @@ using CartService.Domain.Errors;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using migApp.Shared.Results;
-using static migApp.Shared.Results.ResultFactory;
 
 namespace CartService.Application.Features.Commands.RemoveUnavailableCartItems;
 
 public sealed class RemoveUnavailableCartItemsCommandHandler(
     IAppDbContext context,
-    TimeProvider timeProvider) : IRequestHandler<RemoveUnavailableCartItemsCommand, IResult>
+    TimeProvider timeProvider) : IRequestHandler<RemoveUnavailableCartItemsCommand, Result>
 {
-    public async Task<IResult> Handle(RemoveUnavailableCartItemsCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(RemoveUnavailableCartItemsCommand request, CancellationToken cancellationToken)
     {
         var cart = await context.Carts
             .Include(c => c.Items)
             .FirstOrDefaultAsync(c => c.BuyerId == request.BuyerId, cancellationToken);
 
         if (cart == null)
-            return Fail(CartErrors.NotFound());
+            return CartErrors.NotFound();
 
         var result = cart.RemoveUnavailable(timeProvider.GetUtcNow());
 
@@ -27,6 +26,6 @@ public sealed class RemoveUnavailableCartItemsCommandHandler(
 
         await context.SaveChangesAsync(cancellationToken);
 
-        return Ok();
+        return Result.Ok();
     }
 }

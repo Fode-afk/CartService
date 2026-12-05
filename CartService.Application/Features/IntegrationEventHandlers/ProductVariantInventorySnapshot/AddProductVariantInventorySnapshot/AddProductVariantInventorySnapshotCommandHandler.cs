@@ -1,8 +1,8 @@
 ﻿using CartService.Application.Interfaces.Data;
-using CartService.Domain.ValueObjects;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using migApp.Shared.Domain.ValueObjects;
 
 namespace CartService.Application.Features.IntegrationEventHandlers.ProductVariantInventorySnapshot.AddProductVariantInventorySnapshot;
 
@@ -32,14 +32,13 @@ public sealed class AddProductVariantInventorySnapshotCommandHandler(
                 quantityResult.Error);
         }
 
-        context.ProductVariantInventorySnapshots.Add(
-            new Domain.Snapshots.ProductVariantInventorySnapshot
-            {
-                ProductVariantId = request.ProductVariantId,
-                AvailableQuantity = quantityResult.Value,
-                UpdatedAt = timeProvider.GetUtcNow(),
-                Version = request.Version
-            });
+        var productVariantInventory = new Domain.Snapshots.ProductVariantInventorySnapshot(
+            request.ProductVariantId,
+            quantityResult.Value,
+            timeProvider.GetUtcNow(),
+            request.Version);
+
+        context.ProductVariantInventorySnapshots.Add(productVariantInventory);
 
         await context.SaveChangesAsync(cancellationToken);
     }

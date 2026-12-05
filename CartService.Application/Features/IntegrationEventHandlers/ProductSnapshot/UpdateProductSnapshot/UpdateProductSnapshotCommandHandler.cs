@@ -25,17 +25,18 @@ public sealed class UpdateProductSnapshotCommandHandler(
             throw new SnapshotNotFoundException("Product", request.ProductId);
         }
 
-        if (request.Version <= snapshot.Version)
+        await using var transaction = await context.BeginTransactionAsync(cancellationToken);
+
+        var applied = snapshot.TryApply(
+            request.IsVisiblePublicly,
+            timeProvider.GetUtcNow(),
+            request.Version);
+
+        if (!applied)
         {
             metrics.RecordSnapshotOutdated(nameof(UpdateProductSnapshotCommand));
             return;
         }
-
-        await using var transaction = await context.BeginTransactionAsync(cancellationToken);
-
-        snapshot.IsVisiblePublicly = request.IsVisiblePublicly;
-        snapshot.UpdatedAt = timeProvider.GetUtcNow();
-        snapshot.Version = request.Version;
 
         await context.SaveChangesAsync(cancellationToken);
 

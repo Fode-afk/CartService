@@ -1,4 +1,4 @@
-﻿using CartService.Domain.ValueObjects;
+﻿using migApp.Shared.Domain.ValueObjects;
 using migApp.Shared.Results;
 
 namespace CartService.Domain.Errors;

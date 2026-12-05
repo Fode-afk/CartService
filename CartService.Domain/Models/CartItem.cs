@@ -1,9 +1,8 @@
 ﻿using CartService.Domain.Enums;
 using CartService.Domain.Errors;
-using CartService.Domain.ValueObjects;
 using migApp.Shared.Domain.Primitives;
+using migApp.Shared.Domain.ValueObjects;
 using migApp.Shared.Results;
-using static migApp.Shared.Results.ResultFactory;
 
 namespace CartService.Domain.Models;
 
@@ -38,7 +37,7 @@ public sealed class CartItem : Entity
     public DateTimeOffset AddedAt { get; }
     public DateTimeOffset? UpdatedAt { get; private set; }
 
-    internal static IResult<CartItem> Create(
+    internal static Result<CartItem> Create(
         Guid variantId,
         Guid productId,
         Guid vendorId,
@@ -47,62 +46,61 @@ public sealed class CartItem : Entity
         DateTimeOffset now)
     {
         if (quantity.Value == 0)
-            return Fail<CartItem>(CartItemErrors.InvalidQuantity());
+            return CartItemErrors.InvalidQuantity();
 
         if (quantity > availableQuantity)
-            return Fail<CartItem>(CartItemErrors.MaxQuantityReached(availableQuantity));
+            return CartItemErrors.MaxQuantityReached(availableQuantity);
 
-        return Ok(
-            new CartItem(
-                Guid.NewGuid(),
-                variantId,
-                productId,
-                vendorId,
-                quantity,
-                now));
+        return new CartItem(
+            Guid.NewGuid(),
+            variantId,
+            productId,
+            vendorId,
+            quantity,
+            now);
     }
 
-    internal IResult Increase(
+    internal Result Increase(
         Quantity delta,
         Quantity availableQuantity,
         DateTimeOffset now)
     {
         if (!IsAvailable)
-            return Fail(CartItemErrors.Unavailable());
+            return CartItemErrors.Unavailable();
 
         if (delta.Value == 0)
-            return Fail<CartItem>(CartItemErrors.InvalidQuantity());
+            return CartItemErrors.InvalidQuantity();
 
         if ((Quantity + delta) > availableQuantity)
-            return Fail(CartItemErrors.MaxQuantityReached(availableQuantity));
+            return CartItemErrors.MaxQuantityReached(availableQuantity);
 
         Quantity = Quantity + delta;
         UpdatedAt = now;
 
-        return Ok();
+        return Result.Ok();
     }
 
-    internal IResult SetQuantity(
+    internal Result SetQuantity(
         Quantity quantity,
         Quantity availableQuantity,
         DateTimeOffset now)
     {
         if (Quantity == quantity)
-            return Ok();
+            return Result.Ok();
 
         if (!IsAvailable)
-            return Fail(CartItemErrors.Unavailable());
+            return CartItemErrors.Unavailable();
 
         if (quantity.Value == 0)
-            return Fail<CartItem>(CartItemErrors.InvalidQuantity());
+            return CartItemErrors.InvalidQuantity();
 
         if (quantity > availableQuantity)
-            return Fail(CartItemErrors.MaxQuantityReached(availableQuantity));
+            return CartItemErrors.MaxQuantityReached(availableQuantity);
 
         Quantity = quantity;
         UpdatedAt = now;
 
-        return Ok();
+        return Result.Ok();
     }
 
     internal bool Suspend(SuspensionReason reason, DateTimeOffset now)
