@@ -5,15 +5,16 @@ namespace CartService.Domain.Errors;
 public static class CartErrors
 {
     public static Error DistinctItemsLimitReached(int maxDistinctItems) =>
-        Error.InvalidArgument(CartErrorCodes.DistinctItemsLimitReached,
-            $"Distinct items limit: {maxDistinctItems} reached.");
+        Error.FailedPrecondition(CartErrorCodes.DistinctItemsLimitReached,
+            $"Distinct items limit: {maxDistinctItems} reached.",
+            ErrorMetadata.Max(maxDistinctItems));
 
     public static Error NotFound() =>
         Error.NotFound(CartErrorCodes.NotFound,
             "Cart not found.");
 
     public static Error NotAvailableInMarket() =>
-        Error.InvalidArgument(CartErrorCodes.NotAvailableInMarket,
+        Error.FailedPrecondition(CartErrorCodes.NotAvailableInMarket,
             "Product is not available in user's market.");
 
     public static Error Conflict() =>
@@ -21,7 +22,7 @@ public static class CartErrors
             "Conflict during save changes.");
 
     public static Error NotAnonymous() =>
-        Error.InvalidArgument(CartErrorCodes.NotAnonymous,
+        Error.FailedPrecondition(CartErrorCodes.NotAnonymous,
             "Cart is not anonymous.");
 }
 

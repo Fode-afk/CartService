@@ -10,12 +10,13 @@ public static class CartItemErrors
             "Cart item not found.");
 
     public static Error Unavailable() =>
-        Error.Internal(CartItemErrorCodes.Unavailable,
-            "Cart item is unaviable.");
+        Error.FailedPrecondition(CartItemErrorCodes.Unavailable,
+            "Cart item is unavailable.");
 
     public static Error MaxQuantityReached(Quantity maxQuantity) =>
         Error.InvalidArgument(CartItemErrorCodes.MaxQuantityReached,
-            $"Max quantity: {maxQuantity} for cart item reached.");
+            $"Max quantity: {maxQuantity} for cart item reached.",
+            ErrorMetadata.Max(maxQuantity.Value));
 
     public static Error InvalidQuantity() =>
         Error.InvalidArgument(CartItemErrorCodes.InvalidQuantity,
