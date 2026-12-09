@@ -1,7 +1,7 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Domain.Errors;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
+using migApp.Shared.Application.Messaging;
 using migApp.Shared.Domain.ValueObjects;
 using migApp.Shared.Results;
 
@@ -9,7 +9,7 @@ namespace CartService.Application.Features.Commands.ChangeCartItemQuantity;
 
 public sealed class ChangeCartItemQuantityCommandHandler(
     IAppDbContext context,
-    TimeProvider timeProvider) : IRequestHandler<ChangeCartItemQuantityCommand, Result>
+    TimeProvider timeProvider) : ICommandHandler<ChangeCartItemQuantityCommand>
 {
     public async Task<Result> Handle(ChangeCartItemQuantityCommand request, CancellationToken cancellationToken)
     {

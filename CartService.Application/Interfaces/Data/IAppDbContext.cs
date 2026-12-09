@@ -1,7 +1,6 @@
 ﻿using CartService.Domain.Models;
 using CartService.Domain.Snapshots;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace CartService.Application.Interfaces.Data;
 
@@ -15,8 +14,6 @@ public interface IAppDbContext
     DbSet<ProductVariantInventorySnapshot> ProductVariantInventorySnapshots { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
-
-    Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
 
     void ClearChangeTracker();
 }

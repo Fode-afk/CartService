@@ -1,8 +1,7 @@
-﻿using MediatR;
-using migApp.Shared.Results;
+﻿using migApp.Shared.Application.Messaging;
 
 namespace CartService.Application.Features.Commands.RemoveCartItem;
 
 public sealed record RemoveCartItemCommand(
     Guid BuyerId,
-    Guid VariantId) : IRequest<Result>;
+    Guid VariantId) : ICommand;

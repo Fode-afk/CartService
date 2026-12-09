@@ -21,6 +21,9 @@ internal sealed class ProductSnapshotConfiguration : IEntityTypeConfiguration<Pr
             .HasConversion(new MarketConverter())
             .HasMaxLength(Market.CodeLength);
 
+        builder.HasIndex(x => x.UpdatedAt).HasFilter("[IsDeleted] = 1");
+        builder.HasQueryFilter(x => !x.IsDeleted);
+
         builder.Property(x => x.Version)
             .IsConcurrencyToken();
     }

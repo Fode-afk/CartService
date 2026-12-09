@@ -104,6 +104,9 @@ namespace CartService.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsVisiblePublicly")
                         .HasColumnType("bit");
 
@@ -123,6 +126,9 @@ namespace CartService.Infrastructure.Data.Migrations
 
                     b.HasKey("ProductId");
 
+                    b.HasIndex("UpdatedAt")
+                        .HasFilter("[IsDeleted] = 1");
+
                     b.HasIndex("VendorId");
 
                     b.ToTable("ProductSnapshots", "cart_write");
@@ -137,6 +143,9 @@ namespace CartService.Infrastructure.Data.Migrations
                     b.Property<int>("AvailableQuantity")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -145,6 +154,9 @@ namespace CartService.Infrastructure.Data.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("ProductVariantId");
+
+                    b.HasIndex("UpdatedAt")
+                        .HasFilter("[IsDeleted] = 1");
 
                     b.ToTable("ProductVariantInventorySnapshots", "cart_write");
                 });
@@ -155,10 +167,20 @@ namespace CartService.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
                     b.HasKey("ProductVariantId");
+
+                    b.HasIndex("DeletedAt")
+                        .HasFilter("[DeletedAt] IS NOT NULL");
 
                     b.HasIndex("ProductId");
 

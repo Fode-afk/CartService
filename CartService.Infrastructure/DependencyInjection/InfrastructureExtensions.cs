@@ -1,7 +1,6 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Application.Interfaces.Jobs;
 using CartService.Application.Interfaces.Metrics;
-using CartService.Infrastructure.Behaviours;
 using CartService.Infrastructure.Data;
 using CartService.Infrastructure.DependencyInjection;
 using CartService.Infrastructure.DomainEvents;
@@ -25,6 +24,7 @@ using migApp.Shared.Behaviours;
 using migApp.Shared.Caching;
 using migApp.Shared.Domain.Primitives;
 using migApp.Shared.Grpc;
+using migApp.Shared.Telemetry;
 using OpenTelemetry;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Metrics;
@@ -107,6 +107,20 @@ public static class InfrastructureExtensions
 
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<AnonymousCartsCleanupOptions>>().Value);
         services.AddScoped<ICleanupAnonymousCartsJob, CleanupAnonymousCartsJob>();
+
+        services.AddOptions<DeletedSnapshotsCleanupOptions>()
+           .Bind(configuration.GetSection(DeletedSnapshotsCleanupOptions.SectionName))
+           .Validate(
+               o => Cronos.CronExpression.TryParse(o.CronExpression, Cronos.CronFormat.Standard, out _),
+               $"{nameof(DeletedSnapshotsCleanupOptions.CronExpression)} must be a valid 5-field cron expression.")
+           .Validate(o => o.RetentionPeriod > TimeSpan.Zero,
+               $"{nameof(DeletedSnapshotsCleanupOptions.RetentionPeriod)} must be greater than 0.")
+           .Validate(o => o.BatchSize > 0,
+               $"{nameof(DeletedSnapshotsCleanupOptions.BatchSize)} must be greater than 0.")
+           .ValidateOnStart();
+
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<DeletedSnapshotsCleanupOptions>>().Value);
+        services.AddScoped<ICleanupDeletedSnapshotsJob, CleanupDeletedSnapshotsJob>();
 
         return services;
     }
@@ -276,6 +290,7 @@ public static class InfrastructureExtensions
                         !ctx.Request.Path.StartsWithSegments("/health"))
                 .AddHttpClientInstrumentation()
                 .AddFusionCacheInstrumentation()
+                .AddSource(HandlerTelemetry.SourceName)
                 .AddSource("MassTransit")
                 .AddSource("CartService"))
             .WithMetrics(metrics => metrics
@@ -283,9 +298,11 @@ public static class InfrastructureExtensions
                 .AddHttpClientInstrumentation()
                 .AddFusionCacheInstrumentation()
                 .AddRuntimeInstrumentation()
+                .AddMeter(HandlerMetrics.MeterName)
                 .AddMeter("MassTransit")
                 .AddMeter(CartServiceMetrics.MeterName));
 
+        services.AddSingleton<IHandlerMetrics, HandlerMetrics>();
         services.AddSingleton<ICartMetrics, CartServiceMetrics>();
 
         return services;

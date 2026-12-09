@@ -33,9 +33,14 @@ public static class HostExtensions
         var cleanupOptions = sp.GetRequiredService<AnonymousCartsCleanupOptions>();
 
         recurringJobs.AddOrUpdate<ICleanupAnonymousCartsJob>(
-            recurringJobId: "cleanup-anonymous-carts",
-            methodCall: job => job.Execute(CancellationToken.None),
-            cronExpression: cleanupOptions.CronExpression);
+            "cleanup-anonymous-carts",
+            job => job.Execute(CancellationToken.None),
+            cleanupOptions.CronExpression);
+
+        recurringJobs.AddOrUpdate<ICleanupDeletedSnapshotsJob>(
+            "cleanup-deleted-snapshots",
+            job => job.Execute(CancellationToken.None),
+            cleanupOptions.CronExpression);
 
         return host;
     }

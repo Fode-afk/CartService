@@ -1,14 +1,14 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Domain.Errors;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
+using migApp.Shared.Application.Messaging;
 using migApp.Shared.Results;
 
 namespace CartService.Application.Features.Commands.RemoveCartItem;
 
 public sealed class RemoveCartItemCommandHandler(
     IAppDbContext context,
-    TimeProvider timeProvider) : IRequestHandler<RemoveCartItemCommand, Result>
+    TimeProvider timeProvider) : ICommandHandler<RemoveCartItemCommand>
 {
     public async Task<Result> Handle(RemoveCartItemCommand request, CancellationToken cancellationToken)
     {

@@ -1,8 +1,8 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Domain.Errors;
 using CartService.Domain.Models;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
+using migApp.Shared.Application.Messaging;
 using migApp.Shared.Domain.ValueObjects;
 using migApp.Shared.Results;
 
@@ -10,7 +10,7 @@ namespace CartService.Application.Features.Commands.AddCartItem;
 
 public sealed class AddCartItemCommandHandler(
     IAppDbContext context,
-    TimeProvider timeProvider) : IRequestHandler<AddCartItemCommand, Result>
+    TimeProvider timeProvider) : ICommandHandler<AddCartItemCommand>
 {
     public async Task<Result> Handle(AddCartItemCommand request, CancellationToken cancellationToken)
     {

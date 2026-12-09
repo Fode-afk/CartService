@@ -14,8 +14,8 @@ builder.Services
 
 var app = builder.Build();
 
-await app.MigrateDatabaseAsync();
-await app.SeedDatabaseAsync();
+//await app.MigrateDatabaseAsync();
+//await app.SeedDatabaseAsync();
 
 app.RegisterRecurringJobs();
 

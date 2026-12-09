@@ -1,6 +1,5 @@
-﻿using MediatR;
-using migApp.Shared.Results;
+﻿using migApp.Shared.Application.Messaging;
 
 namespace CartService.Application.Features.Commands.ClearCart;
 
-public sealed record ClearCartCommand(Guid BuyerId) : IRequest<Result>;
+public sealed record ClearCartCommand(Guid BuyerId) : ICommand;

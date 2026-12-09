@@ -1,14 +1,14 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Domain.Errors;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
+using migApp.Shared.Application.Messaging;
 using migApp.Shared.Results;
 
 namespace CartService.Application.Features.Commands.RemoveUnavailableCartItems;
 
 public sealed class RemoveUnavailableCartItemsCommandHandler(
     IAppDbContext context,
-    TimeProvider timeProvider) : IRequestHandler<RemoveUnavailableCartItemsCommand, Result>
+    TimeProvider timeProvider) : ICommandHandler<RemoveUnavailableCartItemsCommand>
 {
     public async Task<Result> Handle(RemoveUnavailableCartItemsCommand request, CancellationToken cancellationToken)
     {

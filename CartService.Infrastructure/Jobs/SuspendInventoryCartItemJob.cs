@@ -13,8 +13,15 @@ internal sealed class SuspendInventoryCartItemJob(
 {
     private const int BatchSize = 100;
 
-    public async Task Execute(Guid variantId, bool inStock, CancellationToken cancellationToken = default)
+    public async Task Execute(Guid variantId, CancellationToken cancellationToken = default)
     {
+        var snapshot = await context.ProductVariantInventorySnapshots
+            .AsNoTracking()
+            .FirstOrDefaultAsync(i => i.ProductVariantId == variantId, cancellationToken);
+
+        if (snapshot is null)
+            return;
+
         var reason = SuspensionReason.OutOfStock;
         var lastId = Guid.Empty;
 
@@ -36,14 +43,14 @@ internal sealed class SuspendInventoryCartItemJob(
             var changedCount = 0;
 
             foreach (var cart in carts)
-                if (cart.SetItemSuspension(variantId, reason, suspend: !inStock, now))
+                if (cart.SetItemSuspension(variantId, reason, suspend: !snapshot.InStock, now))
                     changedCount++;
 
             if (changedCount > 0)
             {
                 await context.SaveChangesAsync(cancellationToken);
 
-                if (inStock)
+                if (snapshot.InStock)
                     metrics.RecordCartItemsRestored(changedCount);
                 else
                     metrics.RecordCartItemsSuspended(changedCount, reason.ToString());

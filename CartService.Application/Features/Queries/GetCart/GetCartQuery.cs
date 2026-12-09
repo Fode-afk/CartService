@@ -1,7 +1,6 @@
 ﻿using CartService.Application.Dtos;
-using MediatR;
-using migApp.Shared.Results;
+using migApp.Shared.Application.Messaging;
 
 namespace CartService.Application.Features.Queries.GetCart;
 
-public sealed record GetCartQuery(Guid BuyerId) : IRequest<Result<CartDto>>;
+public sealed record GetCartQuery(Guid BuyerId) : IQuery<CartDto>;

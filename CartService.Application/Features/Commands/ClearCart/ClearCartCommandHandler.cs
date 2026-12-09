@@ -1,14 +1,14 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Domain.Errors;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
+using migApp.Shared.Application.Messaging;
 using migApp.Shared.Results;
 
 namespace CartService.Application.Features.Commands.ClearCart;
 
 public sealed class ClearCartCommandHandler(
     IAppDbContext context,
-    TimeProvider timeProvider) : IRequestHandler<ClearCartCommand, Result>
+    TimeProvider timeProvider) : ICommandHandler<ClearCartCommand>
 {
     public async Task<Result> Handle(ClearCartCommand request, CancellationToken cancellationToken)
     {

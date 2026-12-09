@@ -2,5 +2,5 @@
 
 public interface ISuspendInventoryCartItemJob
 {
-    Task Execute(Guid variantId, bool inStock, CancellationToken cancellationToken = default);
+    Task Execute(Guid variantId, CancellationToken cancellationToken = default);
 }

@@ -1,8 +1,8 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Domain.Errors;
 using CartService.Domain.Models;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
+using migApp.Shared.Application.Messaging;
 using migApp.Shared.Domain.ValueObjects;
 using migApp.Shared.Results;
 
@@ -10,7 +10,7 @@ namespace CartService.Application.Features.Commands.MergeCart;
 
 public sealed class MergeCartCommandHandler(
     IAppDbContext context,
-    TimeProvider timeProvider) : IRequestHandler<MergeCartCommand, Result>
+    TimeProvider timeProvider) : ICommandHandler<MergeCartCommand>
 {
     public async Task<Result> Handle(MergeCartCommand request, CancellationToken cancellationToken)
     {

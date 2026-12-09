@@ -2,5 +2,5 @@
 
 public interface ISuspendProductCartItemsJob
 {
-    Task Execute(Guid productId, bool isVisiblePublicly, CancellationToken cancellationToken = default);
+    Task Execute(Guid productId, CancellationToken cancellationToken = default);
 }

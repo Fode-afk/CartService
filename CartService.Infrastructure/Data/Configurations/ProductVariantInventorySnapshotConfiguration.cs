@@ -18,7 +18,10 @@ internal sealed class ProductVariantInventorySnapshotConfiguration : IEntityType
                 quantity => quantity.Value,
                 value => Quantity.Create(value).Value);
 
+        builder.HasIndex(x => x.UpdatedAt).HasFilter("[IsDeleted] = 1");
+        builder.HasQueryFilter(x => !x.IsDeleted);
+
         builder.Property(x => x.Version)
-           .IsConcurrencyToken();
+            .IsConcurrencyToken();
     }
 }

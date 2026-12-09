@@ -5,7 +5,6 @@ using CartService.Infrastructure.DomainEvents;
 using MassTransit;
 using MassTransit.EntityFrameworkCoreIntegration;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using migApp.Shared.Domain.Primitives;
 
 namespace CartService.Infrastructure.Data;
@@ -81,9 +80,6 @@ internal sealed class AppDbContext(
         foreach (var entry in ChangeTracker.Entries<AggregateRoot>())
             entry.Entity.ClearDomainEvents();
     }
-
-    public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
-        Database.BeginTransactionAsync(cancellationToken);
 
     public void ClearChangeTracker() => ChangeTracker.Clear();
 }

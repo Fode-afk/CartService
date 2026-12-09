@@ -14,9 +14,6 @@ public sealed class CartServiceMetrics : IDisposable, ICartMetrics
     private readonly Counter<long> _cartItemsSuspended;
     private readonly Counter<long> _cartNotFound;
 
-    private readonly Counter<long> _handlerErrors;
-    private readonly Histogram<double> _handlerDuration;
-
     private readonly Counter<long> _snapshotNotFound;
     private readonly Counter<long> _snapshotOutdated;
 
@@ -39,13 +36,6 @@ public sealed class CartServiceMetrics : IDisposable, ICartMetrics
         _cartNotFound = _meter.CreateCounter<long>(
             "cart.not_found");
 
-        _handlerErrors = _meter.CreateCounter<long>(
-            "cart.handlers.errors");
-
-        _handlerDuration = _meter.CreateHistogram<double>(
-            "cart.handlers.duration",
-            unit: "ms");
-
         _snapshotNotFound = _meter.CreateCounter<long>(
             "cart.snapshots.not_found",
             description: "Snapshot missing when projection arrived — possible race condition");
@@ -65,16 +55,6 @@ public sealed class CartServiceMetrics : IDisposable, ICartMetrics
     public void RecordCartItemsRestored(int count) => _cartItemsRestored.Add(count);
 
     public void RecordCartNotFound() => _cartNotFound.Add(1);
-
-    public void RecordHandlerError(string handlerName, string handlerType) =>
-        _handlerErrors.Add(1,
-            new KeyValuePair<string, object?>("handler", handlerName),
-            new KeyValuePair<string, object?>("type", handlerType));
-
-    public void RecordHandlerDuration(double ms, string handlerName, string handlerType) =>
-        _handlerDuration.Record(ms,
-            new KeyValuePair<string, object?>("handler", handlerName),
-            new KeyValuePair<string, object?>("type", handlerType));
 
     public void RecordSnapshotNotFound(string snapshotType) =>
         _snapshotNotFound.Add(1, new KeyValuePair<string, object?>("type", snapshotType));

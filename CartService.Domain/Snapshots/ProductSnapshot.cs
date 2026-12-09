@@ -15,10 +15,11 @@ public sealed class ProductSnapshot(
     public List<Market> Markets { get; private set; } = [];
     public DateTimeOffset UpdatedAt { get; private set; } = updatedAt;
     public long Version { get; private set; } = version;
+    public bool IsDeleted { get; private set; } = false;
 
     public bool TryApply(bool isVisiblePublicly, DateTimeOffset updatedAt, long version)
     {
-        if (version <= Version)
+        if (IsDeleted || version <= Version)
             return false;
 
         IsVisiblePublicly = isVisiblePublicly;
@@ -30,7 +31,7 @@ public sealed class ProductSnapshot(
 
     public bool TryApply(List<Market> markets, DateTimeOffset updatedAt, long version)
     {
-        if (version <= Version)
+        if (IsDeleted || version <= Version)
             return false;
 
         Markets = markets;
@@ -39,4 +40,20 @@ public sealed class ProductSnapshot(
 
         return true;
     }
+
+    public bool TryMarkDeleted(DateTimeOffset at, long version)
+    {
+        if (version <= Version)
+            return false;
+
+        IsDeleted = true;
+        IsVisiblePublicly = false;
+        UpdatedAt = at;
+        Version = version;
+
+        return true;
+    }
+
+    public static ProductSnapshot CreateTombstone(Guid productId, DateTimeOffset at, long version) =>
+        new(productId, vendorId: Guid.Empty, isVisiblePublicly: false, at, version) { IsDeleted = true };
 }

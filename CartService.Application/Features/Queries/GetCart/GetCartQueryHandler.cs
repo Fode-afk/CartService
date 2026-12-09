@@ -3,8 +3,8 @@ using CartService.Application.Dtos;
 using CartService.Application.Interfaces.Data;
 using CartService.Application.Mapping;
 using CartService.Domain.Errors;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
+using migApp.Shared.Application.Messaging;
 using migApp.Shared.Results;
 using ZiggyCreatures.Caching.Fusion;
 
@@ -12,7 +12,7 @@ namespace CartService.Application.Features.Queries.GetCart;
 
 public sealed class GetCartQueryHandler(
     IAppDbContext context,
-    IFusionCache cache) : IRequestHandler<GetCartQuery, Result<CartDto>>
+    IFusionCache cache) : IQueryHandler<GetCartQuery, CartDto>
 {
     public async Task<Result<CartDto>> Handle(GetCartQuery request, CancellationToken cancellationToken)
     {
