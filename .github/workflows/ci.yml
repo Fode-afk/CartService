@@ -1,28 +1,82 @@
-# This workflow will build a .NET project
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-net
-
-name: .NET
+name: CartService CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches:
+      - main
+      - feature/github-actions-ci
   pull_request:
-    branches: [ "main" ]
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cartservice-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build:
-
+  build-and-test:
+    name: Build and test (.NET 10)
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: 8.0.x
-    - name: Restore dependencies
-      run: dotnet restore
-    - name: Build
-      run: dotnet build --no-restore
-    - name: Test
-      run: dotnet test --no-build --verbosity normal
+      # 1. Checkout основного репозитория
+      - name: Checkout CartService
+        uses: actions/checkout@v4
+        with:
+          path: CartService
+
+      # 2. Checkout общей библиотеки
+      - name: Checkout migApp.Shared
+        uses: actions/checkout@v4
+        with:
+          repository: Fode-afk/migApp.Shared
+          ref: main
+          path: migApp.Shared
+
+      # 3. Установка .NET 10 SDK
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # 4. Проверка установленной версии
+      - name: Display .NET version
+        run: dotnet --info
+
+      # 5. Restore
+      - name: Restore dependencies
+        run: dotnet restore CartService/CartService.slnx
+
+      # 6. Build
+      - name: Build
+        run: dotnet build CartService/CartService.slnx --no-restore --configuration Release
+
+      # 7. Unit Tests
+      - name: Run Unit Tests
+        run: >
+          dotnet test CartService/tests/CartService.UnitTests/CartService.UnitTests.csproj
+          --no-build
+          --no-restore
+          --configuration Release
+          --verbosity normal
+
+      # 8. Integration Tests
+      - name: Run Integration Tests
+        run: >
+          dotnet test CartService/tests/CartService.IntegrationTests/CartService.IntegrationTests.csproj
+          --no-build
+          --no-restore
+          --configuration Release
+          --verbosity normal
+
+      # 9. Functional Tests
+      - name: Run Functional Tests
+        run: >
+          dotnet test CartService/tests/CartService.FunctionalTests/CartService.FunctionalTests.csproj
+          --no-build
+          --no-restore
+          --configuration Release
+          --verbosity normal
