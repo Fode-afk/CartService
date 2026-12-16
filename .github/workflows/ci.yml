@@ -54,6 +54,9 @@ jobs:
       - name: Build
         run: dotnet build CartService/CartService.slnx --no-restore --configuration Release
 
+      - name: Logout from Docker Hub
+        run: docker logout || true
+        
       # 7. Unit Tests
       - name: Run Unit Tests
         run: >
@@ -62,6 +65,7 @@ jobs:
           --no-restore
           --configuration Release
           --verbosity normal
+          --collect:"XPlat Code Coverage"
 
       # 8. Integration Tests
       - name: Run Integration Tests
@@ -71,6 +75,7 @@ jobs:
           --no-restore
           --configuration Release
           --verbosity normal
+          --collect:"XPlat Code Coverage"
 
       # 9. Functional Tests
       - name: Run Functional Tests
@@ -80,3 +85,4 @@ jobs:
           --no-restore
           --configuration Release
           --verbosity normal
+          --collect:"XPlat Code Coverage"
