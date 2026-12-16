@@ -86,3 +86,33 @@ jobs:
           --configuration Release
           --verbosity normal
           --collect:"XPlat Code Coverage"
+
+       # 10. Install ReportGenerator
+      - name: Install ReportGenerator
+        run: dotnet tool install dotnet-reportgenerator-globaltool --tool-path ./.tools
+
+       # 11. Generate Coverage Report
+      - name: Generate Coverage Report
+        run: |
+          ./.tools/reportgenerator \
+            "-reports:CartService/**/TestResults/**/coverage.cobertura.xml" \
+            "-targetdir:CartService/coverage-report" \
+            "-reporttypes:Html;Cobertura;MarkdownSummaryGithub"
+
+       # 12. Publish Coverage Summary
+      - name: Publish Coverage Summary
+        if: always()
+        run: |
+          if [ -f CartService/coverage-report/Summary.md ]; then
+            cat CartService/coverage-report/Summary.md >> $GITHUB_STEP_SUMMARY
+          fi
+
+       # 13. Upload Coverage Report
+      - name: Upload Coverage Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cartservice-coverage-report
+          path: CartService/coverage-report/
+          if-no-files-found: warn
+          retention-days: 14
