@@ -59,6 +59,7 @@
   <ItemGroup>
     <ProjectReference Include="..\CartService.Application\CartService.Application.csproj" />
     <ProjectReference Include="..\CartService.Domain\CartService.Domain.csproj" />
+	<ProjectReference Include="..\..\migApp.Shared\migApp.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -71,12 +72,6 @@
 	<InternalsVisibleTo Include="CartService.FunctionalTests" />
     <InternalsVisibleTo Include="CartService.IntegrationTests" />
 	<InternalsVisibleTo Include="CartService.UnitTests" />
-  </ItemGroup>
-
-	<ItemGroup>
-    <Reference Include="migApp.Shared">
-      <HintPath>..\..\migApp.Shared\bin\Debug\net10.0\migApp.Shared.dll</HintPath>
-    </Reference>
   </ItemGroup>
 
 </Project>

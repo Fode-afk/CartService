@@ -24,12 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CartService.Domain\CartService.Domain.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Reference Include="migApp.Shared">
-      <HintPath>..\..\migApp.Shared\bin\Debug\net10.0\migApp.Shared.dll</HintPath>
-    </Reference>
+	<ProjectReference Include="..\..\migApp.Shared\migApp.Shared.csproj" />
   </ItemGroup>
 
 </Project>
