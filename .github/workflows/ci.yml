@@ -87,11 +87,11 @@ jobs:
           --verbosity normal
           --collect:"XPlat Code Coverage"
 
-       # 10. Install ReportGenerator
+      # 10. Install ReportGenerator
       - name: Install ReportGenerator
         run: dotnet tool install dotnet-reportgenerator-globaltool --tool-path ./.tools
 
-       # 11. Generate Coverage Report
+      # 11. Generate Coverage Report
       - name: Generate Coverage Report
         run: |
           ./.tools/reportgenerator \
@@ -99,7 +99,7 @@ jobs:
             "-targetdir:CartService/coverage-report" \
             "-reporttypes:Html;Cobertura;MarkdownSummaryGithub"
 
-       # 12. Publish Coverage Summary
+      # 12. Publish Coverage Summary
       - name: Publish Coverage Summary
         if: always()
         run: |
@@ -107,7 +107,7 @@ jobs:
             cat CartService/coverage-report/Summary.md >> $GITHUB_STEP_SUMMARY
           fi
 
-       # 13. Upload Coverage Report
+      # 13. Upload Coverage Report
       - name: Upload Coverage Report
         if: always()
         uses: actions/upload-artifact@v4
@@ -116,3 +116,27 @@ jobs:
           path: CartService/coverage-report/
           if-no-files-found: warn
           retention-days: 14
+          
+  docker-build:
+    name: Docker Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout CartService
+        uses: actions/checkout@v4
+        with:
+          path: CartService
+
+      - name: Checkout migApp.Shared
+        uses: actions/checkout@v4
+        with:
+          repository: Fode-afk/migApp.Shared
+          ref: main
+          path: migApp.Shared
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -f CartService/CartService.Api/Dockerfile \
+            -t cartservice:ci \
+            .
