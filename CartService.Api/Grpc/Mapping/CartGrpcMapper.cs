@@ -9,6 +9,10 @@ internal static class CartGrpcMapper
         new()
         {
             CartId = dto.CartId.ToString(),
+            BuyerId = dto.BuyerId.ToString(),
+            Market = dto.Market,
+            IsAnonymous = dto.IsAnonymous,
+            IsEmpty = dto.IsEmpty,
             Items = { dto.Items.Select(ToItemResponse) }
         };
 

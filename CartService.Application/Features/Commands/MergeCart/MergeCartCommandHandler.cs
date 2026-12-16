@@ -14,15 +14,14 @@ public sealed class MergeCartCommandHandler(
 {
     public async Task<Result> Handle(MergeCartCommand request, CancellationToken cancellationToken)
     {
-        var userCart = await context.Carts
-            .Include(c => c.Items)
-            .FirstOrDefaultAsync(c => c.BuyerId == request.UserId, cancellationToken);
+        if (request.AnonymousBuyerId == request.UserId)
+            return Result.Ok();
 
         var guestCart = await context.Carts
            .Include(c => c.Items)
            .FirstOrDefaultAsync(c => c.BuyerId == request.AnonymousBuyerId, cancellationToken);
 
-        if (guestCart is null || guestCart.IsEmpty)
+        if (guestCart is null)
             return Result.Ok();
 
         if (!guestCart.IsAnonymous)
@@ -30,12 +29,18 @@ public sealed class MergeCartCommandHandler(
 
         if (guestCart.IsEmpty)
         {
+            guestCart.MarkDeleted();
             context.Carts.Remove(guestCart);
             await context.SaveChangesAsync(cancellationToken);
             return Result.Ok();
         }
 
+        var userCart = await context.Carts
+            .Include(c => c.Items)
+            .FirstOrDefaultAsync(c => c.BuyerId == request.UserId, cancellationToken);
+
         var now = timeProvider.GetUtcNow();
+        var isNewUserCart = userCart is null;
 
         if (userCart is null)
         {
@@ -62,9 +67,17 @@ public sealed class MergeCartCommandHandler(
             productMarkets,
             now);
 
+        guestCart.MarkDeleted();
         context.Carts.Remove(guestCart);
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException) when (isNewUserCart)
+        {
+            return CartErrors.Conflict();
+        }
 
         return Result.Ok();
     }

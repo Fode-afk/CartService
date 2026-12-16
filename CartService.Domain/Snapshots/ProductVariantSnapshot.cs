@@ -13,7 +13,7 @@ public sealed class ProductVariantSnapshot(
 
     public bool TryMarkDeleted(DateTimeOffset at, long version)
     {
-        if (version <= Version)
+        if (IsDeleted || version <= Version)
             return false;
 
         DeletedAt = at;

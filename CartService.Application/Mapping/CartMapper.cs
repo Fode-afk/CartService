@@ -8,6 +8,10 @@ internal static class CartMapper
     public static CartDto ToDto(this Cart cart) =>
         new(
             cart.Id,
+            cart.BuyerId,
+            cart.Market,
+            cart.IsAnonymous,
+            cart.IsEmpty,
             [.. cart.Items.Select(i => i.ToDto())]);
 
     public static CartItemDto ToDto(this CartItem cartItem) =>

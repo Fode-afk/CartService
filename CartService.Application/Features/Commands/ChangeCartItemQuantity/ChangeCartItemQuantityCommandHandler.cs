@@ -25,6 +25,20 @@ public sealed class ChangeCartItemQuantityCommandHandler(
         if (quantityResult.IsFailure)
             return quantityResult;
 
+        var now = timeProvider.GetUtcNow();
+
+        if (quantityResult.Value.Value == 0)
+        {
+            var removed = cart.RemoveItem(request.VariantId, now);
+
+            if (removed.IsFailure)
+                return removed;
+
+            await context.SaveChangesAsync(cancellationToken);
+
+            return Result.Ok();
+        }
+
         var productVariantInventorySnapshot = await context.ProductVariantInventorySnapshots
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.ProductVariantId == request.VariantId, cancellationToken);

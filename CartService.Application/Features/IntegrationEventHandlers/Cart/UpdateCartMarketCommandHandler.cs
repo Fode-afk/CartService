@@ -1,7 +1,6 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Application.Interfaces.Metrics;
 using CartService.Domain.Enums;
-using CartService.Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using migApp.Shared.Application.Messaging;
@@ -19,16 +18,6 @@ public sealed class UpdateCartMarketCommandHandler(
 {
     public async Task Handle(UpdateCartMarketCommand request, CancellationToken cancellationToken)
     {
-        var cart = await context.Carts
-            .Include(c => c.Items)
-            .FirstOrDefaultAsync(c => c.BuyerId == request.BuyerId, cancellationToken);
-
-        if (cart == null)
-        {
-            metrics.RecordCartNotFound();
-            throw new CartNotFoundException(request.BuyerId);
-        }
-
         var marketResult = Market.Create(request.Market);
         if (marketResult.IsFailure)
         {
@@ -38,14 +27,32 @@ public sealed class UpdateCartMarketCommandHandler(
             return;
         }
 
-        if (cart.Market == marketResult.Value)
+        var market = marketResult.Value;
+        var now = timeProvider.GetUtcNow();
+
+        var cart = await context.Carts
+            .Include(c => c.Items)
+            .FirstOrDefaultAsync(c => c.BuyerId == request.BuyerId, cancellationToken);
+
+        if (cart is null)
+        {
+            cart = Domain.Models.Cart.Create(request.BuyerId, market, isAnonymous: false, now);
+            context.Carts.Add(cart);
+
+            await context.SaveChangesAsync(cancellationToken);
+
+            metrics.RecordCartCreated();
+            return;
+        }
+
+        if (cart.Market == market)
             return;
 
         var productIds = cart.Items.Select(i => i.ProductId).Distinct().ToList();
 
         var productMarkets = await context.ProductSnapshots
             .AsNoTracking()
-            .Where(p => productIds.Contains(p.ProductId))
+            .Where(p => productIds.Contains(p.ProductId) && p.IsVisiblePublicly)
             .ToDictionaryAsync(
                 p => p.ProductId,
                 p => (IReadOnlyCollection<Market>)p.Markets,
@@ -53,11 +60,14 @@ public sealed class UpdateCartMarketCommandHandler(
 
         var reason = SuspensionReason.MarketUnavailable;
 
-        var outcome = cart.UpdateMarket(marketResult.Value, productMarkets, reason, timeProvider.GetUtcNow());
+        var outcome = cart.UpdateMarket(market, productMarkets, reason, timeProvider.GetUtcNow());
 
         await context.SaveChangesAsync(cancellationToken);
 
-        metrics.RecordCartItemsSuspended(outcome.Suspended, reason.ToString());
-        metrics.RecordCartItemsRestored(outcome.Restored);
+        if (outcome.Restored > 0)
+            metrics.RecordCartItemsRestored(outcome.Restored);
+
+        if (outcome.Suspended > 0)
+            metrics.RecordCartItemsSuspended(outcome.Suspended, reason.ToString());
     }
 }

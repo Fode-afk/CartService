@@ -17,10 +17,15 @@ public sealed class CreateCartCommandHandler(
 {
     public async Task Handle(CreateCartCommand request, CancellationToken cancellationToken)
     {
-        var exists = await context.Carts.AnyAsync(c => c.BuyerId == request.BuyerId, cancellationToken);
+        var existing = await context.Carts.FirstOrDefaultAsync(c => c.BuyerId == request.BuyerId, cancellationToken);
 
-        if (exists)
+        if (existing is not null)
+        {
+            if (existing.MarkAsRegistered(timeProvider.GetUtcNow()))
+                await context.SaveChangesAsync(cancellationToken);
+
             return;
+        }
 
         var marketResult = Market.Create(request.Market);
         if (marketResult.IsFailure)
@@ -40,7 +45,19 @@ public sealed class CreateCartCommandHandler(
 
         context.Carts.Add(cart);
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            context.ClearChangeTracker();
+
+            if (await context.Carts.AnyAsync(c => c.BuyerId == request.BuyerId, cancellationToken))
+                return;
+
+            throw;
+        }
 
         metrics.RecordCartCreated();
     }

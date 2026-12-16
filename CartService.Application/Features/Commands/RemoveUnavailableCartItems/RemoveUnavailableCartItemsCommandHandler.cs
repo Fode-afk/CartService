@@ -19,10 +19,7 @@ public sealed class RemoveUnavailableCartItemsCommandHandler(
         if (cart == null)
             return CartErrors.NotFound();
 
-        var result = cart.RemoveUnavailable(timeProvider.GetUtcNow());
-
-        if (result.IsFailure)
-            return result;
+        cart.RemoveUnavailable(timeProvider.GetUtcNow());
 
         await context.SaveChangesAsync(cancellationToken);
 

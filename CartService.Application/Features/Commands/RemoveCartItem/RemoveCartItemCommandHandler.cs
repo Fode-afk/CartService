@@ -22,7 +22,9 @@ public sealed class RemoveCartItemCommandHandler(
         var result = cart.RemoveItem(request.VariantId, timeProvider.GetUtcNow());
 
         if (result.IsFailure)
-            return result;
+            return result.Error == CartItemErrors.NotFound()
+                ? Result.Ok()
+                : result;
 
         await context.SaveChangesAsync(cancellationToken);
 

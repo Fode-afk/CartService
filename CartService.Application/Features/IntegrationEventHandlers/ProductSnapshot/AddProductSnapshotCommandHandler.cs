@@ -17,6 +17,7 @@ public sealed class AddProductSnapshotCommandHandler(
     public async Task Handle(AddProductSnapshotCommand request, CancellationToken cancellationToken)
     {
         var exists = await context.ProductSnapshots
+            .IgnoreQueryFilters()
             .AnyAsync(x => x.ProductId == request.ProductId, cancellationToken);
 
         if (exists)
@@ -32,6 +33,20 @@ public sealed class AddProductSnapshotCommandHandler(
 
         context.ProductSnapshots.Add(product);
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            context.ClearChangeTracker();
+
+            if (await context.ProductSnapshots
+                .IgnoreQueryFilters()
+                .AnyAsync(x => x.ProductId == request.ProductId, cancellationToken))
+                return;
+
+            throw;
+        }
     }
 }

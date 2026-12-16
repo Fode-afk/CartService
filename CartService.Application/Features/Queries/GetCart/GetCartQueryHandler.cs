@@ -16,16 +16,16 @@ public sealed class GetCartQueryHandler(
 {
     public async Task<Result<CartDto>> Handle(GetCartQuery request, CancellationToken cancellationToken)
     {
-        var cart = await cache.GetOrSetAsync(
+        var cartDto = await cache.GetOrSetAsync(
             CacheKeys.CartByBuyerId(request.BuyerId),
-            async ct => await context.Carts
+            async ct => (await context.Carts
                 .AsNoTracking()
                 .Include(c => c.Items)
-                .FirstOrDefaultAsync(c => c.BuyerId == request.BuyerId, ct),
+                .FirstOrDefaultAsync(c => c.BuyerId == request.BuyerId, ct))?.ToDto(),
             token: cancellationToken);
 
-        return cart is null ?
-            CartErrors.NotFound() :
-            cart.ToDto();
+        return cartDto is null
+            ? CartErrors.NotFound()
+            : cartDto;
     }
 }

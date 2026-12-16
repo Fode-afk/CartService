@@ -23,11 +23,15 @@ public sealed class DeleteProductVariantSnapshotCommandHandler(
         if (snapshot is null)
         {
             context.ProductVariantSnapshots.Add(
-                Domain.Snapshots.ProductVariantSnapshot.CreateTombstone(request.ProductVariantId, now, request.Version));
+                Domain.Snapshots.ProductVariantSnapshot.CreateTombstone(
+                    request.ProductVariantId, now, request.Version));
 
             await context.SaveChangesAsync(cancellationToken);
             return;
         }
+
+        if (snapshot.IsDeleted)
+            return;
 
         if (!snapshot.TryMarkDeleted(now, request.Version))
         {

@@ -44,42 +44,39 @@ internal sealed class AppDbContext(
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        await PublishPreCommitDomainEventsEventsAsync(cancellationToken);
+        var aggregates = TrackedAggregates();
+
+        await domainEventsDispatcher.DispatchPreCommitDomainEventsAsync(
+            CollectEvents(aggregates),
+            cancellationToken);
+
+        aggregates = TrackedAggregates();
 
         int result = await base.SaveChangesAsync(cancellationToken);
 
-        await PublishPostCommitDomainEventsAsync(cancellationToken);
-
-        ClearDomainEvents();
+        try
+        {
+            await domainEventsDispatcher.DispatchPostCommitDomainEventsAsync(
+                CollectEvents(aggregates),
+                cancellationToken);
+        }
+        finally
+        {
+            foreach (var aggregate in aggregates)
+                aggregate.ClearDomainEvents();
+        }
 
         return result;
     }
 
-    private async Task PublishPreCommitDomainEventsEventsAsync(CancellationToken cancellationToken = default)
-    {
-        var domainEvents = ChangeTracker
+    private List<AggregateRoot> TrackedAggregates() =>
+        [.. ChangeTracker
             .Entries<AggregateRoot>()
-            .SelectMany(e => e.Entity.DomainEvents)
-            .ToList();
+            .Select(e => e.Entity)
+            .Distinct()];
 
-        await domainEventsDispatcher.DispatchPreCommitDomainEventsAsync(domainEvents, cancellationToken);
-    }
-
-    private async Task PublishPostCommitDomainEventsAsync(CancellationToken cancellationToken = default)
-    {
-        var localEvents = ChangeTracker
-            .Entries<AggregateRoot>()
-            .SelectMany(e => e.Entity.DomainEvents)
-            .ToList();
-
-        await domainEventsDispatcher.DispatchPostCommitDomainEventsAsync(localEvents, cancellationToken);
-    }
-
-    private void ClearDomainEvents()
-    {
-        foreach (var entry in ChangeTracker.Entries<AggregateRoot>())
-            entry.Entity.ClearDomainEvents();
-    }
+    private static List<IDomainEvent> CollectEvents(IEnumerable<AggregateRoot> aggregates) =>
+        [.. aggregates.SelectMany(a => a.DomainEvents)];
 
     public void ClearChangeTracker() => ChangeTracker.Clear();
 }

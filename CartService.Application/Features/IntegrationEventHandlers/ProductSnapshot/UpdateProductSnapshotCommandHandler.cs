@@ -22,6 +22,7 @@ public sealed class UpdateProductSnapshotCommandHandler(
     public async Task Handle(UpdateProductSnapshotCommand request, CancellationToken cancellationToken)
     {
         var snapshot = await context.ProductSnapshots
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(p => p.ProductId == request.ProductId, cancellationToken);
 
         if (snapshot is null)
@@ -29,6 +30,9 @@ public sealed class UpdateProductSnapshotCommandHandler(
             metrics.RecordSnapshotNotFound("Product");
             throw new SnapshotNotFoundException("Product", request.ProductId);
         }
+
+        if (snapshot.IsDeleted)
+            return;
 
         var isVisiblePubliclyChanged = snapshot.IsVisiblePublicly != request.IsVisiblePublicly;
 

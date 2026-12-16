@@ -33,6 +33,9 @@ public sealed class DeleteProductSnapshotCommandHandler(
             return;
         }
 
+        if (snapshot.IsDeleted)
+            return;
+
         if (!snapshot.TryMarkDeleted(now, request.Version))
         {
             metrics.RecordSnapshotOutdated(nameof(DeleteProductSnapshotCommand));

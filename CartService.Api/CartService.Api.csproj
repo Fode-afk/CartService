@@ -24,7 +24,12 @@
   </ItemGroup>
 
   <ItemGroup>
-  	<Protobuf Include="Grpc\V1\Protos\CartService.proto" GrpcServices="Server" />
+  	<InternalsVisibleTo Include="CartService.UnitTests" />
+	<InternalsVisibleTo Include="CartService.FunctionalTests" />
+  </ItemGroup>
+	
+  <ItemGroup>
+  	<Protobuf Include="Grpc\V1\Protos\CartService.proto" GrpcServices="Both" />
   </ItemGroup>
 
 	<ItemGroup>

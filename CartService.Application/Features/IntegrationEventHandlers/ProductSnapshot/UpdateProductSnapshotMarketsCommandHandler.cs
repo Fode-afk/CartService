@@ -24,15 +24,6 @@ public sealed class UpdateProductSnapshotMarketsCommandHandler(
 {
     public async Task Handle(UpdateProductSnapshotMarketsCommand request, CancellationToken cancellationToken)
     {
-        var snapshot = await context.ProductSnapshots
-            .FirstOrDefaultAsync(p => p.ProductId == request.ProductId, cancellationToken);
-
-        if (snapshot is null)
-        {
-            metrics.RecordSnapshotNotFound("Product");
-            throw new SnapshotNotFoundException("Product", request.ProductId);
-        }
-
         List<Market> markets = [];
 
         foreach (var marketCode in request.Markets)
@@ -42,14 +33,28 @@ public sealed class UpdateProductSnapshotMarketsCommandHandler(
             if (marketResult.IsFailure)
             {
                 logger.LogWarning(
-                   "Failed to create Market from code {MarketCode}. Error: {Error}",
-                   marketCode,
-                   marketResult.Error);
-                return;
+                    "Skipping unknown market {MarketCode} for product {ProductId}. Error: {Error}",
+                    marketCode, request.ProductId, marketResult.Error);
+                continue;
             }
 
             markets.Add(marketResult.Value);
         }
+
+        markets = [.. markets.Distinct()];
+
+        var snapshot = await context.ProductSnapshots
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(p => p.ProductId == request.ProductId, cancellationToken);
+
+        if (snapshot is null)
+        {
+            metrics.RecordSnapshotNotFound("Product");
+            throw new SnapshotNotFoundException("Product", request.ProductId);
+        }
+
+        if (snapshot.IsDeleted)
+            return;
 
         var changed = !snapshot.Markets.ToHashSet().SetEquals(markets);
 

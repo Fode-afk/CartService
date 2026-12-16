@@ -12,7 +12,7 @@ public sealed class ProductSnapshot(
     public Guid ProductId { get; } = productId;
     public Guid VendorId { get; } = vendorId;
     public bool IsVisiblePublicly { get; private set; } = isVisiblePublicly;
-    public List<Market> Markets { get; private set; } = [];
+    public IReadOnlyList<Market> Markets { get; private set; } = [];
     public DateTimeOffset UpdatedAt { get; private set; } = updatedAt;
     public long Version { get; private set; } = version;
     public bool IsDeleted { get; private set; } = false;
@@ -29,12 +29,12 @@ public sealed class ProductSnapshot(
         return true;
     }
 
-    public bool TryApply(List<Market> markets, DateTimeOffset updatedAt, long version)
+    public bool TryApply(IReadOnlyCollection<Market> markets, DateTimeOffset updatedAt, long version)
     {
         if (IsDeleted || version <= Version)
             return false;
 
-        Markets = markets;
+        Markets = [..markets];
         UpdatedAt = updatedAt;
         Version = version;
 
@@ -43,7 +43,7 @@ public sealed class ProductSnapshot(
 
     public bool TryMarkDeleted(DateTimeOffset at, long version)
     {
-        if (version <= Version)
+        if (IsDeleted || version <= Version)
             return false;
 
         IsDeleted = true;

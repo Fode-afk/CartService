@@ -29,11 +29,11 @@ public sealed class ProductVariantInventorySnapshot(
 
     public bool TryMarkDeleted(DateTimeOffset at, long version)
     {
-        if (version <= Version)
+        if (IsDeleted || version <= Version)
             return false;
 
         IsDeleted = true;
-        AvailableQuantity = Quantity.Create(0).Value;
+        AvailableQuantity = Quantity.Zero;
         UpdatedAt = at;
         Version = version;
 
@@ -41,5 +41,5 @@ public sealed class ProductVariantInventorySnapshot(
     }
 
     public static ProductVariantInventorySnapshot CreateTombstone(Guid productVariantId, DateTimeOffset at, long version) =>
-        new(productVariantId, Quantity.Create(0).Value, at, version) { IsDeleted = true };
+        new(productVariantId, Quantity.Zero, at, version) { IsDeleted = true };
 }

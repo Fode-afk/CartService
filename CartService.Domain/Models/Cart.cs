@@ -26,7 +26,7 @@ public sealed class Cart : AggregateRoot, IVersioned
     public Guid BuyerId { get; }
     public Market Market { get; private set; }
 
-    public bool IsAnonymous { get; }
+    public bool IsAnonymous { get; private set; }
 
     public const int MaxDistinctItems = 100;
     private readonly List<CartItem> _items = [];
@@ -55,6 +55,20 @@ public sealed class Cart : AggregateRoot, IVersioned
         cart.RaiseDomainEvent(new CartCreatedDomainEvent(cart.BuyerId));
 
         return cart;
+    }
+
+    public bool MarkAsRegistered(DateTimeOffset now)
+    {
+        if (!IsAnonymous)
+            return false;
+
+        IsAnonymous = false;
+        UpdatedAt = now;
+        Version++;
+
+        RaiseDomainEvent(new CartRegisteredDomainEvent(BuyerId));
+
+        return true;
     }
 
     public MarketSyncOutcome UpdateMarket(
@@ -103,7 +117,7 @@ public sealed class Cart : AggregateRoot, IVersioned
                 var sum = existing.Quantity + guestItem.Quantity;
                 var target = sum > available ? available : sum;
 
-                if (target == existing.Quantity)
+                if (target <= existing.Quantity)
                     continue;
 
                 if (existing.SetQuantity(target, available, now).IsSuccess)
@@ -203,22 +217,16 @@ public sealed class Cart : AggregateRoot, IVersioned
         Quantity availableQuantity,
         DateTimeOffset now)
     {
+        if (quantity.Value == 0)
+            return RemoveItem(variantId, now);
+
         var item = _items.FirstOrDefault(i => i.VariantId == variantId);
 
         if (item is null)
             return CartItemErrors.NotFound();
 
-        if (quantity.Value == 0)
-        {
-            _items.Remove(item);
-
-            UpdatedAt = now;
-            Version++;
-
-            RaiseDomainEvent(new CartItemRemovedDomainEvent(BuyerId));
-
+        if (item.Quantity == quantity)
             return Result.Ok();
-        }
 
         var result = item.SetQuantity(quantity, availableQuantity, now);
 
@@ -250,10 +258,10 @@ public sealed class Cart : AggregateRoot, IVersioned
         return Result.Ok();
     }
 
-    public Result Clear(DateTimeOffset now)
+    public void Clear(DateTimeOffset now)
     {
         if (IsEmpty)
-            return Result.Ok();
+            return;
 
         _items.Clear();
 
@@ -261,23 +269,19 @@ public sealed class Cart : AggregateRoot, IVersioned
         Version++;
 
         RaiseDomainEvent(new CartClearedDomainEvent(BuyerId));
-
-        return Result.Ok();
     }
 
-    public Result RemoveUnavailable(DateTimeOffset now)
+    public void RemoveUnavailable(DateTimeOffset now)
     {
         var removed = _items.RemoveAll(i => !i.IsAvailable);
 
         if (removed == 0)
-            return Result.Ok();
+            return;
 
         UpdatedAt = now;
         Version++;
 
         RaiseDomainEvent(new CartItemsRemovedUnavailableDomainEvent(BuyerId));
-
-        return Result.Ok();
     }
 
     public MarketSyncOutcome SyncMarketAvailability(
@@ -384,4 +388,6 @@ public sealed class Cart : AggregateRoot, IVersioned
 
         return changed;
     }
+
+    public void MarkDeleted() => RaiseDomainEvent(new CartDeletedDomainEvent(BuyerId));
 }

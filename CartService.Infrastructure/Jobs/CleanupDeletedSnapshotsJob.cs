@@ -4,6 +4,7 @@ using CartService.Domain.Snapshots;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using System.Linq.Expressions;
 
 namespace CartService.Infrastructure.Jobs;
@@ -11,88 +12,89 @@ namespace CartService.Infrastructure.Jobs;
 internal sealed class CleanupDeletedSnapshotsJob(
     IAppDbContext context,
     ILogger<CleanupDeletedSnapshotsJob> logger,
-    TimeProvider timeProvider,
-    DeletedSnapshotsCleanupOptions options) : ICleanupDeletedSnapshotsJob
+    IOptions<DeletedSnapshotsCleanupOptions> options,
+    TimeProvider timeProvider) : ICleanupDeletedSnapshotsJob
 {
     [DisableConcurrentExecution(timeoutInSeconds: 60 * 30)]
     [AutomaticRetry(Attempts = 0)]
     public async Task Execute(CancellationToken cancellationToken = default)
     {
-        var cutoff = timeProvider.GetUtcNow() - options.RetentionPeriod;
+        var cutoff = timeProvider.GetUtcNow() - options.Value.RetentionPeriod;
 
-        var results = new List<(string Table, long Count)>();
+        long totalDeleted = 0;
+        var tablesProcessed = 0;
+        var failures = new List<Exception>();
 
-        async Task Run(string table, Func<Task<long>> purge)
+        async Task Run(string table, Func<Progress, Task> purge)
         {
+            var progress = new Progress();
+
             try
             {
-                var count = await purge();
+                await purge(progress);
 
-                results.Add((table, count));
+                tablesProcessed++;
 
-                if (count > 0)
-                {
+                if (progress.Deleted > 0)
                     logger.LogInformation(
                         "Cleanup of {Table} completed. Deleted {Count} tombstones older than {Cutoff:u}",
-                        table,
-                        count,
-                        cutoff);
-                }
+                        table, progress.Deleted, cutoff);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (OperationCanceledException)
             {
+                if (progress.Deleted > 0)
+                    logger.LogWarning(
+                        "Cleanup of {Table} cancelled after deleting {Count} tombstones", table, progress.Deleted);
+
+                throw;
+            }
+            catch (Exception ex)
+            {
+                failures.Add(ex);
                 logger.LogError(
-                    ex,
-                    "Cleanup of {Table} failed",
-                    table);
+                    ex, "Cleanup of {Table} failed after deleting {Count} tombstones", table, progress.Deleted);
+            }
+            finally
+            {
+                totalDeleted += progress.Deleted;
             }
         }
 
-        await Run(
-            nameof(ProductSnapshot),
-            () => PurgeAsync(
-                context.ProductSnapshots,
-                x => x.IsDeleted && x.UpdatedAt <= cutoff,
-                nameof(ProductSnapshot.ProductId),
-                cancellationToken));
+        await Run(nameof(ProductSnapshot), p => PurgeAsync(
+            context.ProductSnapshots, x => x.IsDeleted && x.UpdatedAt <= cutoff,
+            nameof(ProductSnapshot.ProductId), p, cancellationToken));
 
-        await Run(
-           nameof(ProductVariantInventorySnapshot),
-           () => PurgeAsync(
-               context.ProductVariantInventorySnapshots,
-               x => x.IsDeleted && x.UpdatedAt <= cutoff,
-               nameof(ProductVariantInventorySnapshot.ProductVariantId),
-               cancellationToken));
+        await Run(nameof(ProductVariantInventorySnapshot), p => PurgeAsync(
+            context.ProductVariantInventorySnapshots, x => x.IsDeleted && x.UpdatedAt <= cutoff,
+            nameof(ProductVariantInventorySnapshot.ProductVariantId), p, cancellationToken));
 
-        await Run(
-            nameof(ProductVariantSnapshot),
-            () => PurgeAsync(
-                context.ProductVariantSnapshots,
-                x => x.DeletedAt <= cutoff,
-                nameof(ProductVariantSnapshot.ProductVariantId),
-                cancellationToken));
+        await Run(nameof(ProductVariantSnapshot), p => PurgeAsync(
+            context.ProductVariantSnapshots, x => x.DeletedAt <= cutoff,
+            nameof(ProductVariantSnapshot.ProductVariantId), p, cancellationToken));
 
-        var total = results.Sum(x => x.Count);
-
-        if (total > 0)
-        {
+        if (totalDeleted > 0)
             logger.LogInformation(
                 "Snapshots cleanup completed. Total deleted: {Total}. Tables processed: {Tables}",
-                total,
-                results.Count);
-        }
+                totalDeleted, tablesProcessed);
+
+        if (failures.Count > 0)
+            throw new AggregateException(
+                $"Snapshots cleanup failed for {failures.Count} table(s)", failures);
     }
 
-    private async Task<long> PurgeAsync<T>(
+    private sealed class Progress
+    {
+        public long Deleted;
+    }
+
+    private async Task PurgeAsync<T>(
         IQueryable<T> source,
         Expression<Func<T, bool>> isExpired,
         string keyName,
+        Progress progress,
         CancellationToken cancellationToken) where T : class
     {
-        long total = 0;
-        long deletedInBatch;
-
-        do
+        while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -101,25 +103,23 @@ internal sealed class CleanupDeletedSnapshotsJob(
                 .Where(isExpired)
                 .OrderBy(x => EF.Property<Guid>(x, keyName))
                 .Select(x => EF.Property<Guid>(x, keyName))
-                .Take(options.BatchSize)
+                .Take(options.Value.BatchSize)
                 .ToListAsync(cancellationToken);
 
             if (ids.Count == 0)
                 break;
 
-            deletedInBatch = await source
+            progress.Deleted += await source
                 .IgnoreQueryFilters()
                 .Where(isExpired)
                 .Where(x => ids.Contains(EF.Property<Guid>(x, keyName)))
                 .ExecuteDeleteAsync(cancellationToken);
 
-            total += deletedInBatch;
+            if (ids.Count < options.Value.BatchSize)
+                break;
 
-            if (deletedInBatch > 0)
-                await Task.Delay(TimeSpan.FromMilliseconds(200), cancellationToken);
+            if (options.Value.BatchDelay > TimeSpan.Zero)
+                await Task.Delay(options.Value.BatchDelay, cancellationToken);
         }
-        while (deletedInBatch == options.BatchSize);
-
-        return total;
     }
 }

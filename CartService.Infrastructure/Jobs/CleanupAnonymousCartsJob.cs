@@ -3,51 +3,58 @@ using CartService.Application.Interfaces.Jobs;
 using Hangfire;
 using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace CartService.Infrastructure.Jobs;
 
 internal sealed class CleanupAnonymousCartsJob(
     IAppDbContext context,
     ILogger<CleanupAnonymousCartsJob> logger,
-    TimeProvider timeProvider,
-    AnonymousCartsCleanupOptions options) : ICleanupAnonymousCartsJob
+    IOptions<AnonymousCartsCleanupOptions> options,
+    TimeProvider timeProvider) : ICleanupAnonymousCartsJob
 {
     [DisableConcurrentExecution(timeoutInSeconds: 60 * 30)]
     [AutomaticRetry(Attempts = 0)]
     public async Task Execute(CancellationToken cancellationToken = default)
     {
-        var cutoff = timeProvider.GetUtcNow() - options.RetentionPeriod;
+        var cutoff = timeProvider.GetUtcNow() - options.Value.RetentionPeriod;
         long totalDeleted = 0;
 
-        long deletedInBatch;
-        do
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
 
-            var ids = await context.Carts
-                .Where(c => c.IsAnonymous && (c.UpdatedAt ?? c.CreatedAt) <= cutoff)
-                .OrderBy(c => c.Id)
-                .Select(c => c.Id)
-                .Take(options.BatchSize)
-                .ToListAsync(cancellationToken);
+                var ids = await context.Carts
+                    .Where(c => c.IsAnonymous && (c.UpdatedAt ?? c.CreatedAt) <= cutoff)
+                    .OrderBy(c => c.Id)
+                    .Select(c => c.Id)
+                    .Take(options.Value.BatchSize)
+                    .ToListAsync(cancellationToken);
 
-            if (ids.Count == 0)
-                break;
+                if (ids.Count == 0)
+                    break;
 
-            deletedInBatch = await context.Carts
-                .Where(c => ids.Contains(c.Id))
-                .ExecuteDeleteAsync(cancellationToken);
+                totalDeleted += await context.Carts
+                    .Where(c => ids.Contains(c.Id)
+                             && c.IsAnonymous
+                             && (c.UpdatedAt ?? c.CreatedAt) <= cutoff)
+                    .ExecuteDeleteAsync(cancellationToken);
 
-            totalDeleted += deletedInBatch;
+                if (ids.Count < options.Value.BatchSize)
+                    break;
 
-            if (deletedInBatch > 0)
-                await Task.Delay(TimeSpan.FromMilliseconds(200), cancellationToken);
+                if (options.Value.BatchDelay > TimeSpan.Zero)
+                    await Task.Delay(options.Value.BatchDelay, cancellationToken);
+            }
         }
-        while (deletedInBatch == options.BatchSize);
-
-        if (totalDeleted > 0)
-            logger.LogInformation(
-                "Cleanup anonymous carts: removed {Count} carts inactive since {Cutoff:u}",
-                totalDeleted, cutoff);
+        finally
+        {
+            if (totalDeleted > 0)
+                logger.LogInformation(
+                    "Cleanup anonymous carts: removed {Count} carts inactive since {Cutoff:u}",
+                    totalDeleted, cutoff);
+        }
     }
 }

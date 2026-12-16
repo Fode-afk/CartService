@@ -1,4 +1,11 @@
 <Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/CartService.FunctionalTests/CartService.FunctionalTests.csproj" Id="7d3bcca8-683e-43ad-bc90-a00661d5c001" />
+    <Project Path="tests/CartService.IntegrationTests/CartService.IntegrationTests.csproj" Id="9ae6ab19-1731-4abd-bad2-f350bb5f79f1" />
+    <Project Path="tests/CartService.Tests.Common/CartService.Tests.Common.csproj" Id="06769c37-84c4-40a1-b051-8842a5f27d5b" />
+    <Project Path="tests/CartService.Tests.Infrastructure/CartService.Tests.Infrastructure.csproj" Id="94d4fd55-6138-43f1-83b7-b12abfe452ef" />
+    <Project Path="tests/CartService.UnitTests/CartService.UnitTests.csproj" />
+  </Folder>
   <Project Path="CartService.Api/CartService.Api.csproj" />
   <Project Path="CartService.Application/CartService.Application.csproj" />
   <Project Path="CartService.Domain/CartService.Domain.csproj" />

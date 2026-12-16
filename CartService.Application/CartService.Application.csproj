@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+	<InternalsVisibleTo Include="CartService.IntegrationTests" />
+	<InternalsVisibleTo Include="CartService.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CartService.Domain\CartService.Domain.csproj" />
   </ItemGroup>
 

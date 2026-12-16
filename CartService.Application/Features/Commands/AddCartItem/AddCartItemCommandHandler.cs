@@ -40,7 +40,7 @@ public sealed class AddCartItemCommandHandler(
             .AsNoTracking()
             .FirstOrDefaultAsync(v => v.ProductVariantId == request.VariantId, cancellationToken);
 
-        if (variantSnapshot == null)
+        if (variantSnapshot == null || variantSnapshot.IsDeleted)
             return ProductVariantSnapshotErrors.NotFound();
 
         var productSnapshot = await context.ProductSnapshots

@@ -5,6 +5,7 @@ using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace CartService.Infrastructure.DependencyInjection;
 
@@ -30,17 +31,19 @@ public static class HostExtensions
         var sp = scope.ServiceProvider;
 
         var recurringJobs = sp.GetRequiredService<IRecurringJobManager>();
-        var cleanupOptions = sp.GetRequiredService<AnonymousCartsCleanupOptions>();
+
+        var anonymousCleanupOptions = sp.GetRequiredService<IOptions<AnonymousCartsCleanupOptions>>().Value;
+        var deletedSnapshotsOptions = sp.GetRequiredService<IOptions<DeletedSnapshotsCleanupOptions>>().Value;
 
         recurringJobs.AddOrUpdate<ICleanupAnonymousCartsJob>(
             "cleanup-anonymous-carts",
             job => job.Execute(CancellationToken.None),
-            cleanupOptions.CronExpression);
+            anonymousCleanupOptions.CronExpression);
 
         recurringJobs.AddOrUpdate<ICleanupDeletedSnapshotsJob>(
             "cleanup-deleted-snapshots",
             job => job.Execute(CancellationToken.None),
-            cleanupOptions.CronExpression);
+            deletedSnapshotsOptions.CronExpression);
 
         return host;
     }

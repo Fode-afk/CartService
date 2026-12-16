@@ -13,6 +13,7 @@ public sealed class CartConfiguration : IEntityTypeConfiguration<Cart>
         builder.ToTable("Carts", Schemas.CartWrite);
 
         builder.HasKey(x => x.Id);
+        builder.HasIndex(x => x.BuyerId).IsUnique();
 
         builder.Property(x => x.BuyerId)
             .IsRequired();

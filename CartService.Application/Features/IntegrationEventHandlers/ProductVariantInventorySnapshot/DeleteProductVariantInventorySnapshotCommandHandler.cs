@@ -29,6 +29,9 @@ public sealed class DeleteProductVariantInventorySnapshotCommandHandler(
             return;
         }
 
+        if (snapshot.IsDeleted)
+            return;
+
         if (!snapshot.TryMarkDeleted(now, request.Version))
         {
             metrics.RecordSnapshotOutdated(nameof(DeleteProductVariantInventorySnapshotCommand));

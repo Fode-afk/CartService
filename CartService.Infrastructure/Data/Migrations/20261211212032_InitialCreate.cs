@@ -222,6 +222,13 @@ namespace CartService.Infrastructure.Data.Migrations
                 column: "VendorId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Carts_BuyerId",
+                schema: "cart_write",
+                table: "Carts",
+                column: "BuyerId",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "IX_InboxState_Delivered",
                 schema: "messaging_cart",
                 table: "InboxState",

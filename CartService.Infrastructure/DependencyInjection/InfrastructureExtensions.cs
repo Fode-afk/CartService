@@ -1,6 +1,7 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Application.Interfaces.Jobs;
 using CartService.Application.Interfaces.Metrics;
+using CartService.Infrastructure.Behaviors;
 using CartService.Infrastructure.Data;
 using CartService.Infrastructure.DependencyInjection;
 using CartService.Infrastructure.DomainEvents;
@@ -24,6 +25,7 @@ using migApp.Shared.Behaviours;
 using migApp.Shared.Caching;
 using migApp.Shared.Domain.Primitives;
 using migApp.Shared.Grpc;
+using migApp.Shared.Messaging;
 using migApp.Shared.Telemetry;
 using OpenTelemetry;
 using OpenTelemetry.Exporter;
@@ -53,7 +55,7 @@ public static class InfrastructureExtensions
             .AddBehaviours();
 
     private static IServiceCollection AddServices(this IServiceCollection services) =>
-        services.AddTransient<IDomainEventsDispatcher, DomainEventsDispatcher>();
+        services.AddScoped<IDomainEventsDispatcher, DomainEventsDispatcher>();
 
     private static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration configuration)
     {
@@ -90,8 +92,41 @@ public static class InfrastructureExtensions
            }));
 
         services.AddHangfireServer();
+
+        services.AddOptions<SuspendProductCartItemsOptions>()
+            .Bind(configuration.GetSection(SuspendProductCartItemsOptions.SectionName))
+            .Validate(
+                o => o.BatchSize > 0,
+                $"{nameof(SuspendProductCartItemsOptions.BatchSize)} must be greater than 0.")
+            .Validate(
+                o => o.MaxConcurrencyAttempts > 0,
+                $"{nameof(SuspendProductCartItemsOptions.MaxConcurrencyAttempts)} must be greater than 0.")
+            .ValidateOnStart();
+
         services.AddScoped<ISuspendProductCartItemsJob, SuspendProductCartItemsJob>();
+
+        services.AddOptions<SuspendInventoryCartItemOptions>()
+            .Bind(configuration.GetSection(SuspendInventoryCartItemOptions.SectionName))
+            .Validate(
+                o => o.BatchSize > 0,
+                $"{nameof(SuspendInventoryCartItemOptions.BatchSize)} must be greater than 0.")
+            .Validate(
+                o => o.MaxConcurrencyAttempts > 0,
+                $"{nameof(SuspendInventoryCartItemOptions.MaxConcurrencyAttempts)} must be greater than 0.")
+            .ValidateOnStart();
+
         services.AddScoped<ISuspendInventoryCartItemJob, SuspendInventoryCartItemJob>();
+
+        services.AddOptions<SyncCartItemsMarketOptions>()
+            .Bind(configuration.GetSection(SyncCartItemsMarketOptions.SectionName))
+            .Validate(
+                o => o.BatchSize > 0,
+                $"{nameof(SyncCartItemsMarketOptions.BatchSize)} must be greater than 0.")
+            .Validate(
+                o => o.MaxConcurrencyAttempts > 0,
+                $"{nameof(SyncCartItemsMarketOptions.MaxConcurrencyAttempts)} must be greater than 0.")
+            .ValidateOnStart();
+
         services.AddScoped<ISyncCartItemsMarketJob, SyncCartItemsMarketJob>();
 
         services.AddOptions<AnonymousCartsCleanupOptions>()
@@ -103,9 +138,10 @@ public static class InfrastructureExtensions
                $"{nameof(AnonymousCartsCleanupOptions.RetentionPeriod)} must be greater than 0.")
            .Validate(o => o.BatchSize > 0,
                $"{nameof(AnonymousCartsCleanupOptions.BatchSize)} must be greater than 0.")
+           .Validate(o => o.BatchDelay >= TimeSpan.Zero,
+                $"{nameof(AnonymousCartsCleanupOptions.BatchDelay)} must be greater than or equal to 0.")
            .ValidateOnStart();
 
-        services.AddSingleton(sp => sp.GetRequiredService<IOptions<AnonymousCartsCleanupOptions>>().Value);
         services.AddScoped<ICleanupAnonymousCartsJob, CleanupAnonymousCartsJob>();
 
         services.AddOptions<DeletedSnapshotsCleanupOptions>()
@@ -117,9 +153,10 @@ public static class InfrastructureExtensions
                $"{nameof(DeletedSnapshotsCleanupOptions.RetentionPeriod)} must be greater than 0.")
            .Validate(o => o.BatchSize > 0,
                $"{nameof(DeletedSnapshotsCleanupOptions.BatchSize)} must be greater than 0.")
+           .Validate(o => o.BatchDelay >= TimeSpan.Zero,
+                $"{nameof(AnonymousCartsCleanupOptions.BatchDelay)} must be greater than or equal to 0.")
            .ValidateOnStart();
 
-        services.AddSingleton(sp => sp.GetRequiredService<IOptions<DeletedSnapshotsCleanupOptions>>().Value);
         services.AddScoped<ICleanupDeletedSnapshotsJob, CleanupDeletedSnapshotsJob>();
 
         return services;
@@ -127,38 +164,39 @@ public static class InfrastructureExtensions
 
     private static IServiceCollection AddCache(this IServiceCollection services, IConfiguration configuration)
     {
-        var redisConnection = configuration.GetConnectionString("Redis")
-            ?? throw new InvalidOperationException("Redis connection string is missing");
-
-        services.AddStackExchangeRedisCache(options =>
-        {
-            options.Configuration = redisConnection;
-            options.InstanceName = "CartService:";
-        });
-
-        services
+        var fusionCache = services
             .AddFusionCache()
             .WithOptions(options =>
             {
                 options.DefaultEntryOptions = new FusionCacheEntryOptions
                 {
                     Duration = TimeSpan.FromMinutes(5),
-
                     IsFailSafeEnabled = false,
-
                     AllowBackgroundDistributedCacheOperations = true,
                     AllowBackgroundBackplaneOperations = true,
-
                     SkipBackplaneNotifications = false,
                     JitterMaxDuration = TimeSpan.Zero,
-
                     FactorySoftTimeout = TimeSpan.FromMilliseconds(300),
                     FactoryHardTimeout = TimeSpan.FromSeconds(3)
                 };
             })
-            .WithDistributedCache(sp => sp.GetRequiredService<IDistributedCache>())
-            .WithStackExchangeRedisBackplane(o => o.Configuration = redisConnection)
             .WithSerializer(new JsonFusionCacheSerializer());
+
+        if (configuration.GetValue("Cache:UseRedis", defaultValue: true))
+        {
+            var redisConnection = configuration.GetConnectionString("Redis")
+                ?? throw new InvalidOperationException("Redis connection string is missing");
+
+            services.AddStackExchangeRedisCache(options =>
+            {
+                options.Configuration = redisConnection;
+                options.InstanceName = "CartService:";
+            });
+
+            fusionCache
+                .WithDistributedCache(sp => sp.GetRequiredService<IDistributedCache>())
+                .WithStackExchangeRedisBackplane(o => o.Configuration = redisConnection);
+        }
 
         return services;
     }
@@ -179,10 +217,7 @@ public static class InfrastructureExtensions
             .Get<RabbitMqOptions>()
                 ?? throw new InvalidOperationException("RabbitMQ configuration is missing.");
 
-        var redisConnectionString = configuration.GetConnectionString("Redis")
-            ?? throw new InvalidOperationException("Connection string 'Redis' is missing");
-
-        services.AddGrpcHealthChecks()
+        var healthChecks = services.AddGrpcHealthChecks()
             .AddCheck("self", () => HealthCheckResult.Healthy("Service is running"))
             .AddSqlServer(
                 connectionString: databaseConnectionString,
@@ -204,12 +239,19 @@ public static class InfrastructureExtensions
                 },
                 name: "rabbitmq",
                 failureStatus: HealthStatus.Unhealthy,
-                tags: ["ready"])
-            .AddRedis(
+                tags: ["ready"]);
+
+        if (configuration.GetValue("Cache:UseRedis", defaultValue: true))
+        {
+            var redisConnectionString = configuration.GetConnectionString("Redis")
+                ?? throw new InvalidOperationException("Redis connection string is missing");
+
+            healthChecks.AddRedis(
                 redisConnectionString: redisConnectionString,
                 name: "redis",
                 failureStatus: HealthStatus.Unhealthy,
                 tags: ["ready"]);
+        }
 
         return services;
     }
@@ -245,6 +287,12 @@ public static class InfrastructureExtensions
                 o.UseBusOutbox();
             });
 
+            x.AddConfigureEndpointsCallback((context, name, cfg) =>
+            {
+                cfg.UseConcurrencyRetry();
+                cfg.UseEntityFrameworkOutbox<AppDbContext>(context);
+            });
+            
             x.UsingRabbitMq((context, cfg) =>
             {
                 var options = context
@@ -278,6 +326,9 @@ public static class InfrastructureExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        if (!configuration.GetValue("Observability:Enabled", defaultValue: true))
+            return services;
+
         var otlpEndpoint = configuration["Otlp:Endpoint"]
             ?? throw new InvalidOperationException("OtlpEndpoint is not configured");
 
@@ -311,5 +362,6 @@ public static class InfrastructureExtensions
     private static IServiceCollection AddBehaviours(this IServiceCollection services) =>
         services
             .AddTransient(typeof(IPipelineBehavior<,>), typeof(TracingBehaviour<,>))
-            .AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+            .AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>))
+            .AddTransient(typeof(IPipelineBehavior<,>), typeof(ConcurrencyRetryBehavior<,>));
 }

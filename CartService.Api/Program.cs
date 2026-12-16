@@ -17,7 +17,10 @@ var app = builder.Build();
 //await app.MigrateDatabaseAsync();
 //await app.SeedDatabaseAsync();
 
-app.RegisterRecurringJobs();
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    app.RegisterRecurringJobs();
+}
 
 app.UseSerilogRequestLogging();
 

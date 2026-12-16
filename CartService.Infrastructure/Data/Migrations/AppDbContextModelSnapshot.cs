@@ -52,6 +52,9 @@ namespace CartService.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BuyerId")
+                        .IsUnique();
+
                     b.ToTable("Carts", "cart_write");
                 });
 

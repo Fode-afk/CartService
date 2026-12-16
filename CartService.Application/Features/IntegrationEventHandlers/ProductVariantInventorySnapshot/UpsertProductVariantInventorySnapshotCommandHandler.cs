@@ -23,8 +23,6 @@ public sealed class UpsertProductVariantInventorySnapshotCommandHandler(
 {
     public async Task Handle(UpsertProductVariantInventorySnapshotCommand request, CancellationToken cancellationToken)
     {
-        var now = timeProvider.GetUtcNow();
-
         var quantityResult = Quantity.Create(request.AvailableQuantity);
 
         if (quantityResult.IsFailure)
@@ -36,9 +34,14 @@ public sealed class UpsertProductVariantInventorySnapshotCommandHandler(
                 request.Version,
                 request.AvailableQuantity,
                 quantityResult.Error);
+            return;
         }
 
-        var snapshot = await context.ProductVariantInventorySnapshots.FirstOrDefaultAsync(b => b.ProductVariantId == request.ProductVariantId, cancellationToken);
+        var now = timeProvider.GetUtcNow();
+
+        var snapshot = await context.ProductVariantInventorySnapshots
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(b => b.ProductVariantId == request.ProductVariantId, cancellationToken);
 
         if (snapshot is null)
         {
@@ -53,9 +56,14 @@ public sealed class UpsertProductVariantInventorySnapshotCommandHandler(
             return;
         }
 
+        if (snapshot.IsDeleted)
+            return;
+
+        var wasInStock = snapshot.InStock;
+
         var applied = snapshot.TryApply(
             quantityResult.Value,
-            timeProvider.GetUtcNow(),
+            now,
             request.Version);
 
         if (!applied)
@@ -64,7 +72,9 @@ public sealed class UpsertProductVariantInventorySnapshotCommandHandler(
             return;
         }
 
-        await publish.Publish(new SuspendInventoryCartItemRequested(request.ProductVariantId), cancellationToken);
+        if (wasInStock != snapshot.InStock)
+            await publish.Publish(new SuspendInventoryCartItemRequested(request.ProductVariantId), cancellationToken);
+
         await context.SaveChangesAsync(cancellationToken);
     }
 }

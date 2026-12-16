@@ -19,10 +19,7 @@ public sealed class ClearCartCommandHandler(
         if (cart == null)
             return CartErrors.NotFound();
 
-        var result = cart.Clear(timeProvider.GetUtcNow());
-
-        if (result.IsFailure)
-            return result;
+        cart.Clear(timeProvider.GetUtcNow());
 
         await context.SaveChangesAsync(cancellationToken);
 

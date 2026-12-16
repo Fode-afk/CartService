@@ -66,6 +66,13 @@
     <Folder Include="Messaging\IntegrationEvents\Handlers\" />
   </ItemGroup>
 
+  <ItemGroup>
+	<InternalsVisibleTo Include="CartService.Tests.Infrastructure" />
+	<InternalsVisibleTo Include="CartService.FunctionalTests" />
+    <InternalsVisibleTo Include="CartService.IntegrationTests" />
+	<InternalsVisibleTo Include="CartService.UnitTests" />
+  </ItemGroup>
+
 	<ItemGroup>
     <Reference Include="migApp.Shared">
       <HintPath>..\..\migApp.Shared\bin\Debug\net10.0\migApp.Shared.dll</HintPath>

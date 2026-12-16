@@ -2,7 +2,9 @@
 using CartService.Application.Interfaces.Jobs;
 using CartService.Application.Interfaces.Metrics;
 using CartService.Domain.Enums;
+using Hangfire;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using migApp.Shared.Domain.ValueObjects;
 
 namespace CartService.Infrastructure.Jobs;
@@ -10,10 +12,11 @@ namespace CartService.Infrastructure.Jobs;
 internal sealed class SyncCartItemsMarketJob(
     IAppDbContext context,
     ICartMetrics metrics,
+    IOptions<SyncCartItemsMarketOptions> options,
     TimeProvider timeProvider) : ISyncCartItemsMarketJob
 {
-    private const int BatchSize = 100;
-
+    [DisableConcurrentExecutionByArgument(argumentIndex: 0, timeoutInSeconds: 60 * 5)]
+    [AutomaticRetry(Attempts = 3, DelaysInSeconds = [60, 300, 900])]
     public async Task Execute(Guid productId, CancellationToken cancellationToken = default)
     {
         var snapshot = await context.ProductSnapshots
@@ -33,42 +36,63 @@ internal sealed class SyncCartItemsMarketJob(
 
         while (true)
         {
-            var carts = await context.Carts
-                .Include(c => c.Items)
-                .Where(c => c.Id > lastId && c.Items.Any(i => i.ProductId == productId))
-                .OrderBy(c => c.Id)
-                .Take(BatchSize)
-                .ToListAsync(cancellationToken);
+            var (loaded, last) = await SyncBatchAsync(productId, lastId, productMarkets, reason, cancellationToken);
 
-            if (carts.Count == 0)
+            if (loaded < options.Value.BatchSize)
                 break;
 
-            lastId = carts[^1].Id;
+            lastId = last;
+        }
+    }
 
-            var now = timeProvider.GetUtcNow();
-            var suspended = 0;
-            var restored = 0;
-
-            foreach (var cart in carts)
+    private async Task<(int Loaded, Guid LastId)> SyncBatchAsync(
+        Guid productId, 
+        Guid afterId,
+        IReadOnlyDictionary<Guid, IReadOnlyCollection<Market>> productMarkets,
+        SuspensionReason reason, 
+        CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
             {
-                var outcome = cart.SyncMarketAvailability(productMarkets, reason, now);
+                var carts = await context.Carts
+                    .Include(c => c.Items)
+                    .Where(c => c.Id > afterId && c.Items.Any(i => i.ProductId == productId))
+                    .OrderBy(c => c.Id)
+                    .Take(options.Value.BatchSize)
+                    .ToListAsync(ct);
 
-                suspended += outcome.Suspended;
-                restored += outcome.Restored;
+                if (carts.Count == 0)
+                    return (0, afterId);
+
+                var now = timeProvider.GetUtcNow();
+                int suspended = 0, restored = 0;
+
+                foreach (var cart in carts)
+                {
+                    var outcome = cart.SyncMarketAvailability(productMarkets, reason, now);
+                    suspended += outcome.Suspended;
+                    restored += outcome.Restored;
+                }
+
+                if (suspended > 0 || restored > 0)
+                {
+                    await context.SaveChangesAsync(ct);
+
+                    if (suspended > 0)
+                        metrics.RecordCartItemsSuspended(suspended, reason.ToString());
+                    if (restored > 0)
+                        metrics.RecordCartItemsRestored(restored);
+                }
+
+                return (carts.Count, carts[^1].Id);
             }
-
-            if (suspended > 0 || restored > 0)
+            catch (DbUpdateConcurrencyException) when (attempt < options.Value.MaxConcurrencyAttempts) { }
+            finally
             {
-                await context.SaveChangesAsync(cancellationToken);
-
-                metrics.RecordCartItemsSuspended(suspended, reason.ToString());
-                metrics.RecordCartItemsRestored(restored);
+                context.ClearChangeTracker();
             }
-
-            context.ClearChangeTracker();
-
-            if (carts.Count < BatchSize)
-                break;
         }
     }
 }
