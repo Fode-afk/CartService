@@ -95,7 +95,7 @@ jobs:
             --verbosity normal \
             /p:CollectCoverage=true \
             /p:CoverletOutputFormat=opencover \
-            /p:CoverletOutput=CartService/coverage-report/unit/coverage
+            /p:CoverletOutput="${{ github.workspace }}/CartService/coverage-report/unit/coverage"
 
       # 11. Integration Tests + OpenCover
       - name: Run Integration Tests
@@ -107,7 +107,7 @@ jobs:
             --verbosity normal \
             /p:CollectCoverage=true \
             /p:CoverletOutputFormat=opencover \
-            /p:CoverletOutput=CartService/coverage-report/integration/coverage
+            /p:CoverletOutput="${{ github.workspace }}/CartService/coverage-report/integration/coverage"
 
       # 12. Functional Tests + OpenCover
       - name: Run Functional Tests
@@ -119,12 +119,14 @@ jobs:
             --verbosity normal \
             /p:CollectCoverage=true \
             /p:CoverletOutputFormat=opencover \
-            /p:CoverletOutput=CartService/coverage-report/functional/coverage
+            /p:CoverletOutput="${{ github.workspace }}/CartService/coverage-report/functional/coverage"
 
       # 13. Проверка наличия OpenCover
       - name: Verify OpenCover reports
         run: |
+          echo "Generated OpenCover reports:"
           find CartService/coverage-report -name "*.opencover.xml" -type f
+
           test -f CartService/coverage-report/unit/coverage.opencover.xml
           test -f CartService/coverage-report/integration/coverage.opencover.xml
           test -f CartService/coverage-report/functional/coverage.opencover.xml
