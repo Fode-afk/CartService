@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - main
+      - develop
       - feature/github-actions-ci
   pull_request:
     branches:
       - main
+      - develop
 
 permissions:
   contents: read
