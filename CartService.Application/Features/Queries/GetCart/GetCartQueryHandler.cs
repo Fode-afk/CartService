@@ -18,10 +18,12 @@ public sealed class GetCartQueryHandler(
     {
         var cartDto = await cache.GetOrSetAsync(
             CacheKeys.CartByBuyerId(request.BuyerId),
-            async ct => (await context.Carts
+            async ct => await context.Carts
                 .AsNoTracking()
                 .Include(c => c.Items)
-                .FirstOrDefaultAsync(c => c.BuyerId == request.BuyerId, ct))?.ToDto(),
+                .Where(c => c.BuyerId == request.BuyerId)
+                .Select(c => c.ToDto())
+                .FirstOrDefaultAsync(ct),
             token: cancellationToken);
 
         return cartDto is null
