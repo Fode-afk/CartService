@@ -5,11 +5,15 @@ on:
     branches:
       - main
       - develop
-      - feature/github-actions-ci
+      - 'release/**'
+      - 'hotfix/**'
+
   pull_request:
     branches:
       - main
       - develop
+      - 'release/**'
+      - 'hotfix/**'
 
 permissions:
   contents: read
@@ -29,6 +33,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: CartService
+          fetch-depth: 0
 
       # 2. Checkout общей библиотеки
       - name: Checkout migApp.Shared
@@ -52,64 +57,124 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore CartService/CartService.slnx
 
-      # 6. Build
+      # 6. Установка SonarScanner
+      - name: Install SonarScanner
+        if: |
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.base_ref == 'main')
+        run: dotnet tool install dotnet-sonarscanner --tool-path ./.tools
+
+      # 7. Начало SonarQube анализа
+      - name: SonarQube Begin
+        if: |
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.base_ref == 'main')
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          ./.tools/dotnet-sonarscanner begin \
+            /k:"Fode-afk_CartService" \
+            /o:"fode-afk" \
+            /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.exclusions="**/coverage-report/**" \
+            /d:sonar.coverage.exclusions="**/migApp.Shared/**/*.cs" \
+            /d:sonar.cs.opencover.reportsPaths="CartService/coverage-report/unit/coverage.opencover.xml,CartService/coverage-report/integration/coverage.opencover.xml,CartService/coverage-report/functional/coverage.opencover.xml" \
+            /d:sonar.qualitygate.wait=true \
+            /d:sonar.qualitygate.timeout=300
+
+      # 8. Build
       - name: Build
         run: dotnet build CartService/CartService.slnx --no-restore --configuration Release
 
       - name: Logout from Docker Hub
         run: docker logout || true
-        
-      # 7. Unit Tests
+
+      # 9. Подготовка директорий для Coverage
+      - name: Prepare Coverage directories
+        run: |
+          mkdir -p CartService/coverage-report/unit
+          mkdir -p CartService/coverage-report/integration
+          mkdir -p CartService/coverage-report/functional
+
+      # 10. Unit Tests + OpenCover
       - name: Run Unit Tests
-        run: >
-          dotnet test CartService/tests/CartService.UnitTests/CartService.UnitTests.csproj
-          --no-build
-          --no-restore
-          --configuration Release
-          --verbosity normal
-          --collect:"XPlat Code Coverage"
+        run: |
+          dotnet test CartService/tests/CartService.UnitTests/CartService.UnitTests.csproj \
+            --no-build \
+            --no-restore \
+            --configuration Release \
+            --verbosity normal \
+            /p:CollectCoverage=true \
+            /p:CoverletOutputFormat=opencover \
+            /p:CoverletOutput="${{ github.workspace }}/CartService/coverage-report/unit/coverage"
 
-      # 8. Integration Tests
+      # 11. Integration Tests + OpenCover
       - name: Run Integration Tests
-        run: >
-          dotnet test CartService/tests/CartService.IntegrationTests/CartService.IntegrationTests.csproj
-          --no-build
-          --no-restore
-          --configuration Release
-          --verbosity normal
-          --collect:"XPlat Code Coverage"
+        run: |
+          dotnet test CartService/tests/CartService.IntegrationTests/CartService.IntegrationTests.csproj \
+            --no-build \
+            --no-restore \
+            --configuration Release \
+            --verbosity normal \
+            /p:CollectCoverage=true \
+            /p:CoverletOutputFormat=opencover \
+            /p:CoverletOutput="${{ github.workspace }}/CartService/coverage-report/integration/coverage"
 
-      # 9. Functional Tests
+      # 12. Functional Tests + OpenCover
       - name: Run Functional Tests
-        run: >
-          dotnet test CartService/tests/CartService.FunctionalTests/CartService.FunctionalTests.csproj
-          --no-build
-          --no-restore
-          --configuration Release
-          --verbosity normal
-          --collect:"XPlat Code Coverage"
+        run: |
+          dotnet test CartService/tests/CartService.FunctionalTests/CartService.FunctionalTests.csproj \
+            --no-build \
+            --no-restore \
+            --configuration Release \
+            --verbosity normal \
+            /p:CollectCoverage=true \
+            /p:CoverletOutputFormat=opencover \
+            /p:CoverletOutput="${{ github.workspace }}/CartService/coverage-report/functional/coverage"
 
-      # 10. Install ReportGenerator
+      # 13. Проверка наличия OpenCover
+      - name: Verify OpenCover reports
+        run: |
+          echo "Generated OpenCover reports:"
+          find CartService/coverage-report -name "*.opencover.xml" -type f
+
+          test -f CartService/coverage-report/unit/coverage.opencover.xml
+          test -f CartService/coverage-report/integration/coverage.opencover.xml
+          test -f CartService/coverage-report/functional/coverage.opencover.xml
+
+      # 14. Установка ReportGenerator
       - name: Install ReportGenerator
         run: dotnet tool install dotnet-reportgenerator-globaltool --tool-path ./.tools
 
-      # 11. Generate Coverage Report
+      # 15. Генерация HTML и Cobertura отчётов
       - name: Generate Coverage Report
         run: |
           ./.tools/reportgenerator \
-            "-reports:CartService/**/TestResults/**/coverage.cobertura.xml" \
-            "-targetdir:CartService/coverage-report" \
+            "-reports:CartService/coverage-report/**/coverage.opencover.xml" \
+            "-targetdir:CartService/coverage-report/report" \
             "-reporttypes:Html;Cobertura;MarkdownSummaryGithub"
 
-      # 12. Publish Coverage Summary
+      # 16. Завершение SonarQube анализа
+      - name: SonarQube End
+        if: |
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.base_ref == 'main')
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          ./.tools/dotnet-sonarscanner end \
+            /d:sonar.token="$SONAR_TOKEN"
+
+      # 17. Публикация Coverage Summary
       - name: Publish Coverage Summary
         if: always()
         run: |
-          if [ -f CartService/coverage-report/Summary.md ]; then
-            cat CartService/coverage-report/Summary.md >> $GITHUB_STEP_SUMMARY
+          if [ -f CartService/coverage-report/report/SummaryGithub.md ]; then
+            cat CartService/coverage-report/report/SummaryGithub.md >> $GITHUB_STEP_SUMMARY
           fi
 
-      # 13. Upload Coverage Report
+      # 18. Загрузка Coverage Report
       - name: Upload Coverage Report
         if: always()
         uses: actions/upload-artifact@v4
@@ -118,7 +183,7 @@ jobs:
           path: CartService/coverage-report/
           if-no-files-found: warn
           retention-days: 14
-          
+
   docker-build:
     name: Docker Build
     runs-on: ubuntu-latest

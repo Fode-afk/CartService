@@ -16,7 +16,7 @@ public sealed class ApiFixture : IAsyncLifetime
 
     public IServiceProvider Services => _factory.Services;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await Db.InitializeAsync();
 
@@ -26,7 +26,7 @@ public sealed class ApiFixture : IAsyncLifetime
         Client = new CartGrpc.CartServiceClient(_channel);
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         _channel.Dispose();
         await _factory.DisposeAsync();

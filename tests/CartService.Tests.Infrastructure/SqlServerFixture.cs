@@ -31,7 +31,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         return new AppDbContext(options, dispatcher);
     }
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _container.StartAsync();
 
@@ -55,5 +55,5 @@ public sealed class SqlServerFixture : IAsyncLifetime
         await _respawner.ResetAsync(connection);
     }
 
-    public Task DisposeAsync() => _container.DisposeAsync().AsTask();
+    public ValueTask DisposeAsync() => _container.DisposeAsync();
 }
