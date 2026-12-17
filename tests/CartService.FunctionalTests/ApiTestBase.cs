@@ -18,8 +18,12 @@ public abstract class ApiTestBase(ApiFixture api) : IAsyncLifetime
     protected SqlServerFixture Db => api.Db;
     protected FakeTimeProvider Time => api.Time;
 
-    public Task InitializeAsync() => Db.ResetAsync();
-    public Task DisposeAsync() => Task.CompletedTask;
+    public async ValueTask InitializeAsync()
+    {
+        await Db.ResetAsync();
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     protected static AddCartItemRequest Add(Guid buyer, Guid variant, int quantity = 1, string market = "DE") =>
         new() { BuyerId = buyer.ToString(), VariantId = variant.ToString(), Quantity = quantity, Market = market };

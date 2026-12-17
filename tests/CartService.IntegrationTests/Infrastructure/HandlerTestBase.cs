@@ -13,8 +13,12 @@ public abstract class HandlerTestBase(SqlServerFixture db) : IAsyncLifetime
     protected readonly FakeTimeProvider Time = new(Now);
     protected SqlServerFixture Db { get; } = db;
 
-    public Task InitializeAsync() => Db.ResetAsync();
-    public Task DisposeAsync() => Task.CompletedTask;
+    public async ValueTask InitializeAsync()
+    {
+        await Db.ResetAsync();
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     protected async Task SeedCartAsync(Cart cart)
     {
