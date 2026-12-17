@@ -5,11 +5,15 @@ on:
     branches:
       - main
       - develop
-      - feature/github-actions-ci
+      - 'release/**'
+      - 'hotfix/**'
+
   pull_request:
     branches:
       - main
       - develop
+      - 'release/**'
+      - 'hotfix/**'
 
 permissions:
   contents: read
