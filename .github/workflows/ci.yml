@@ -67,6 +67,7 @@ jobs:
             /o:"fode-afk" \
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.exclusions="**/coverage-report/**" \
             /d:sonar.cs.opencover.reportsPaths="CartService/coverage-report/unit/coverage.opencover.xml,CartService/coverage-report/integration/coverage.opencover.xml,CartService/coverage-report/functional/coverage.opencover.xml" \
             /d:sonar.qualitygate.wait=true \
             /d:sonar.qualitygate.timeout=300
