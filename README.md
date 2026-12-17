@@ -1,6 +1,6 @@
 # Cart Service
 
-Shopping cart microservice for the **HLShop** marketplace. It stores buyer carts (including anonymous ones), keeps item availability in sync with catalog and inventory data, and exposes cart state over gRPC.
+Shopping cart microservice for the **MigApp** marketplace. It stores buyer carts (including anonymous ones), keeps item availability in sync with catalog and inventory data, and exposes cart state over gRPC.
 
 ## Features
 
