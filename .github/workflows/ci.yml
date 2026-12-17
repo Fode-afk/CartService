@@ -55,10 +55,16 @@ jobs:
 
       # 6. Установка SonarScanner
       - name: Install SonarScanner
+        if: |
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.base_ref == 'main')
         run: dotnet tool install dotnet-sonarscanner --tool-path ./.tools
 
       # 7. Начало SonarQube анализа
       - name: SonarQube Begin
+        if: |
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.base_ref == 'main')
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
@@ -147,6 +153,9 @@ jobs:
 
       # 16. Завершение SonarQube анализа
       - name: SonarQube End
+        if: |
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.base_ref == 'main')
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
