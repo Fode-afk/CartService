@@ -29,6 +29,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: CartService
+          fetch-depth: 0
 
       # 2. Checkout общей библиотеки
       - name: Checkout migApp.Shared
@@ -52,6 +53,22 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore CartService/CartService.slnx
 
+      - name: Install SonarScanner
+        run: dotnet tool install dotnet-sonarscanner --tool-path ./.tools
+
+      - name: SonarQube Begin
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          ./.tools/dotnet-sonarscanner begin \
+            /k:"Fode-afk_CartService" \
+            /o:"fode-afk" \
+            /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.cs.opencover.reportsPaths="CartService/coverage-report/OpenCover.xml" \
+            /d:sonar.qualitygate.wait=true \
+            /d:sonar.qualitygate.timeout=300
+      
       # 6. Build
       - name: Build
         run: dotnet build CartService/CartService.slnx --no-restore --configuration Release
@@ -93,15 +110,23 @@ jobs:
       - name: Install ReportGenerator
         run: dotnet tool install dotnet-reportgenerator-globaltool --tool-path ./.tools
 
-      # 11. Generate Coverage Report
+      # 12. Generate Coverage Report
       - name: Generate Coverage Report
         run: |
           ./.tools/reportgenerator \
             "-reports:CartService/**/TestResults/**/coverage.cobertura.xml" \
             "-targetdir:CartService/coverage-report" \
-            "-reporttypes:Html;Cobertura;MarkdownSummaryGithub"
+            "-reporttypes:Html;Cobertura;MarkdownSummaryGithub;OpenCover"
 
-      # 12. Publish Coverage Summary
+      # 13. Finish SonarQube analysis
+      - name: SonarQube End
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          ./.tools/dotnet-sonarscanner end \
+            /d:sonar.token="$SONAR_TOKEN"
+
+      # 14. Publish Coverage Summary
       - name: Publish Coverage Summary
         if: always()
         run: |
@@ -109,7 +134,7 @@ jobs:
             cat CartService/coverage-report/Summary.md >> $GITHUB_STEP_SUMMARY
           fi
 
-      # 13. Upload Coverage Report
+      # 15. Upload Coverage Report
       - name: Upload Coverage Report
         if: always()
         uses: actions/upload-artifact@v4
