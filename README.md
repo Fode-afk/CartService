@@ -4,6 +4,47 @@ A shopping cart microservice for the **MigApp** marketplace, built with .NET 10.
 
 CartService manages authenticated and anonymous shopping carts, synchronizes product availability with Catalog and Inventory services, and exposes its functionality through gRPC.
 
+## Navigation
+
+- [Project Resources](#project-resources)
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Architecture](#architecture)
+  - [Solution Projects](#solution-projects)
+    - [Production Projects](#production-projects)
+    - [Test Projects](#test-projects)
+  - [Project Dependencies](#project-dependencies)
+  - [Command Pipeline](#command-pipeline)
+  - [Domain Events](#domain-events)
+- [Domain Model](#domain-model)
+  - [Main Entities](#main-entities)
+  - [Snapshots](#snapshots)
+  - [Business Rules](#business-rules)
+- [gRPC API](#grpc-api)
+  - [Error Handling](#error-handling)
+- [Integration](#integration)
+  - [Consumed Events](#consumed-events)
+  - [Published Messages](#published-messages)
+- [Background Jobs](#background-jobs)
+- [Getting Started](#getting-started)
+- [Docker Image](#docker-image)
+- [Database Migrations](#database-migrations)
+- [Testing](#testing)
+- [CI/CD](#cicd)
+- [License](#license)
+
+### Project Resources
+
+| Resource | Description |
+|---|---|
+| [Contributing](CONTRIBUTING.md) | Contribution guidelines |
+| [Code of Conduct](CODE_OF_CONDUCT.md) | Community standards |
+| [Security Policy](SECURITY.md) | Vulnerability reporting |
+| [Accessibility](ACCESSIBILITY.md) | Accessibility commitment |
+| [MIT License](LICENSE) | Project license |
+| [Issue Templates](.github/ISSUE_TEMPLATE/) | Bug reports and feature requests |
+| [Pull Request Template](.github/PULL_REQUEST_TEMPLATE.md) | Pull request guidelines |
+
 ## Features
 
 - Shopping cart management: add, update, remove, and clear items.
@@ -38,19 +79,40 @@ CartService manages authenticated and anonymous shopping carts, synchronizes pro
 
 The solution follows a layered architecture with clear separation of responsibilities.
 
+### Solution Projects
+
+#### Production Projects
+
+| Project | Responsibility |
+|---|---|
+| [CartService.Api](CartService.Api/) | gRPC endpoints, API configuration and exception mapping |
+| [CartService.Application](CartService.Application/) | Commands, queries, validators and integration event handlers |
+| [CartService.Domain](CartService.Domain/) | Cart aggregate, entities, snapshots and domain events |
+| [CartService.Infrastructure](CartService.Infrastructure/) | EF Core, MassTransit consumers, caching, Hangfire jobs and infrastructure behaviors |
+
+#### Test Projects
+
+| Project | Responsibility |
+|---|---|
+| [CartService.Tests.Common](tests/CartService.Tests.Common/) | Shared test infrastructure, builders, fixtures and test utilities |
+| [CartService.UnitTests](tests/CartService.UnitTests/) | Domain model, validators, mappers, behaviors and dispatching logic |
+| [CartService.IntegrationTests](tests/CartService.IntegrationTests/) | Application handlers, message consumers and background jobs with SQL Server |
+| [CartService.FunctionalTests](tests/CartService.FunctionalTests/) | gRPC API, MassTransit test harness and end-to-end application behavior |
+
+### Project Dependencies
+
 ```text
 CartService.Api
-    gRPC endpoints and exception mapping
-
-CartService.Application
-    Commands, queries, validators and integration event handlers
-
-CartService.Domain
-    Cart aggregate, entities, snapshots and domain events
-
-CartService.Infrastructure
-    EF Core, MassTransit consumers, caching,
-    Hangfire jobs and infrastructure behaviors
+    |
+    +----> CartService.Application
+    |             |
+    |             +----> CartService.Domain
+    |
+    +----> CartService.Infrastructure
+                  |
+                  +----> CartService.Application
+                                |
+                                +----> CartService.Domain
 ```
 
 ### Command Pipeline
@@ -59,25 +121,32 @@ CartService.Infrastructure
 Tracing -> Validation -> ConcurrencyRetry -> Handler
 ```
 
-`ConcurrencyRetryBehavior` handles optimistic concurrency conflicts caused by `DbUpdateConcurrencyException`.
+The command pipeline is implemented using MediatR behaviors:
 
-It retries a command up to three times and returns `Cart.Conflict` if all attempts fail.
+- `Tracing` — distributed tracing and request instrumentation.
+- [`ValidationBehavior`](https://github.com/Fode-afk/migApp.Shared/blob/main/Behaviors/ValidationBehavior.cs) — validates incoming commands using FluentValidation.
+- [`ConcurrencyRetryBehavior`](CartService.Infrastructure/Behaviors/ConcurrencyRetryBehavior.cs) — handles optimistic concurrency conflicts caused by `DbUpdateConcurrencyException`.
+- `Handler` — executes the application command handler.
+
+`ConcurrencyRetryBehavior` retries a command up to three times and returns `Cart.Conflict` if all attempts fail.
 
 Message consumer retries are handled separately by MassTransit.
 
 ### Domain Events
 
-Domain events are dispatched before and after database commits through `AppDbContext.SaveChangesAsync`.
+Domain events are dispatched before and after database commits through [`AppDbContext.SaveChangesAsync`](CartService.Infrastructure/Data/AppDbContext.cs).
 
-Events implementing `ICartCacheInvalidatingEvent` trigger cache eviction after a successful commit.
+Events implementing [`ICartCacheInvalidatingEvent`](CartService.Domain/Primitives/ICartCacheInvalidatingEvent.cs) trigger cache eviction after a successful commit.
+
+The domain event dispatching mechanism is implemented through [`IDomainEventsDispatcher`](CartService.Infrastructure/DomainEvents/IDomainEventsDispatcher.cs) and its implementation in the infrastructure layer.
 
 ## Domain Model
 
 ### Main Entities
 
-- **Cart** — a buyer's shopping cart, containing a market, an anonymity flag, up to 100 distinct items, and a version used for optimistic concurrency.
-- **CartItem** — a product variant with a requested quantity and zero or more suspension reasons.
-- **SuspensionReason** — describes why an item is unavailable:
+- **[`Cart`](CartService.Domain/Models/Cart.cs)** — a buyer's shopping cart, containing a market, an anonymity flag, up to 100 distinct items, and a version used for optimistic concurrency.
+- **[`CartItem`](CartService.Domain/Models/CartItem.cs)** — a product variant with a requested quantity and zero or more suspension reasons.
+- **[`SuspensionReason`](CartService.Domain/Models/SuspensionReason.cs)** — describes why an item is unavailable:
   - `MarketUnavailable`
   - `OutOfStock`
   - `Unpublished`
@@ -86,9 +155,9 @@ Events implementing `ICartCacheInvalidatingEvent` trigger cache eviction after a
 
 CartService maintains local snapshots of external data:
 
-- `ProductSnapshot`
-- `ProductVariantSnapshot`
-- `ProductVariantInventorySnapshot`
+- [`ProductSnapshot`](CartService.Domain/Snapshots/ProductSnapshot.cs)
+- [`ProductVariantSnapshot`](CartService.Domain/Snapshots/ProductVariantSnapshot.cs)
+- [`ProductVariantInventorySnapshot`](CartService.Domain/Snapshots/ProductVariantInventorySnapshot.cs)
 
 Snapshots are versioned and protected against stale messages and entity resurrection through tombstones.
 
@@ -104,16 +173,18 @@ Deleted snapshots are hidden by a global EF Core query filter and can be purged 
 
 ## gRPC API
 
-The service exposes the `cart.v1` gRPC contract.
+The service exposes the [`cart.v1` gRPC contract](CartService.Api/Grpc/V1/Protos/CartService.proto).
 
-| Method                       | Description                                              |
-| ---------------------------- | -------------------------------------------------------- |
-| `AddCartItem`                | Adds an item and creates an anonymous cart if necessary. |
-| `ChangeCartItemQuantity`     | Changes quantity; zero removes the item.                 |
-| `RemoveCartItem`             | Removes an item.                                         |
-| `RemoveUnavailableCartItems` | Removes all suspended items.                             |
-| `ClearCart`                  | Removes all cart items.                                  |
-| `GetCart`                    | Retrieves the current cart.                              |
+The contract is implemented by [`GrpcServer`](CartService.Api/Grpc/V1/GrpcServer.cs).
+
+| Method | Description |
+|---|---|
+| `AddCartItem` | Adds an item and creates an anonymous cart if necessary. |
+| `ChangeCartItemQuantity` | Changes quantity; zero removes the item. |
+| `RemoveCartItem` | Removes an item. |
+| `RemoveUnavailableCartItems` | Removes all suspended items. |
+| `ClearCart` | Removes all cart items. |
+| `GetCart` | Retrieves the current cart. |
 
 Every method returns a `CartResponse` containing the current cart state.
 
@@ -168,13 +239,14 @@ Examples:
 
 ## Background Jobs
 
-| Job                           | Purpose                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------ |
-| `CleanupAnonymousCartsJob`    | Removes anonymous carts inactive beyond the retention period.            |
-| `CleanupDeletedSnapshotsJob`  | Purges expired snapshot tombstones.                                      |
-| `SyncCartItemsMarketJob`      | Re-evaluates availability after product market changes.                  |
-| `SuspendProductCartItemsJob`  | Suspends or restores items after product visibility changes or deletion. |
-| `SuspendInventoryCartItemJob` | Suspends or restores items when inventory changes.                       |
+| Job | Purpose |
+|---|---|
+| [`CleanupAnonymousCartsJob`](CartService.Infrastructure/Jobs/CleanupAnonymousCartsJob.cs) | Removes anonymous carts inactive beyond the retention period. |
+| [`CleanupDeletedSnapshotsJob`](CartService.Infrastructure/Jobs/CleanupDeletedSnapshotsJob.cs) | Purges expired snapshot tombstones. |
+| [`SyncCartItemsMarketJob`](CartService.Infrastructure/Jobs/SyncCartItemsMarketJob.cs) | Re-evaluates availability after product market changes. |
+| [`SuspendProductCartItemsJob`](CartService.Infrastructure/Jobs/SuspendProductCartItemsJob.cs) | Suspends or restores items after product visibility changes or deletion. |
+| [`SuspendInventoryCartItemJob`](CartService.Infrastructure/Jobs/SuspendInventoryCartItemJob.cs) | Suspends or restores items when inventory changes. |
+
 
 Per-product and per-variant jobs use a custom Hangfire filter to prevent concurrent execution for the same argument.
 
@@ -210,6 +282,8 @@ Do not commit passwords, tokens, or production connection strings to source cont
 
 ### Run Locally
 
+Before running the API, make sure SQL Server, RabbitMQ and Redis are available and all required settings are configured.
+
 From the repository root:
 
 ```bash
@@ -217,8 +291,6 @@ dotnet restore
 dotnet build
 dotnet run --project CartService.Api/CartService.Api.csproj
 ```
-
-Make sure the required infrastructure services are available and the application is configured before starting it.
 
 ## Docker Image
 
@@ -238,11 +310,11 @@ Pull a specific release:
 docker pull ghcr.io/fode-afk/cartservice:1.0.1
 ```
 
-Available version tags include:
+Available tags include:
 
-- `latest`
-- `1.0.1`
-- `v1.0.1`
+- `latest` — latest published release.
+- `<version>` — a specific release version.
+- `v<version>` — a version tag.
 
 The image exposes:
 
@@ -267,13 +339,23 @@ Run the complete test suite from the repository root:
 dotnet test
 ```
 
-| Test Level        | Coverage                                                                        |
-| ----------------- | ------------------------------------------------------------------------------- |
-| Unit Tests        | Domain model, validators, mappers, behaviors and dispatching logic.             |
-| Integration Tests | Application handlers, message consumers and background jobs against SQL Server. |
-| Functional Tests  | gRPC API, MassTransit test harness and end-to-end application behavior.         |
+### Test Projects
 
-Integration and functional tests use SQL Server through Testcontainers. External messaging and caching dependencies are replaced where appropriate in functional tests.
+| Project | Coverage |
+|---|---|
+| [CartService.Tests.Common](tests/CartService.Tests.Common/) | Shared test infrastructure, builders, fixtures and utilities. |
+| [CartService.UnitTests](tests/CartService.UnitTests/) | Domain model, validators, mappers, behaviors and domain event dispatching logic. |
+| [CartService.IntegrationTests](tests/CartService.IntegrationTests/) | Application handlers, message consumers and background jobs tested against SQL Server. |
+| [CartService.FunctionalTests](tests/CartService.FunctionalTests/) | gRPC API, MassTransit test harness and end-to-end application behavior. |
+
+### Test Infrastructure
+
+- SQL Server integration tests use [Testcontainers](https://dotnet.testcontainers.org/) to provide isolated database instances.
+- [Respawn](https://github.com/jbogard/Respawn) is used for database cleanup between tests where applicable.
+- External messaging and caching dependencies are replaced with test implementations where appropriate in functional tests.
+- Shared test builders, fixtures and utilities are maintained in `CartService.Tests.Common`.
+
+All tests are executed automatically through the CI pipeline on pull requests and relevant branch updates.
 
 ## CI/CD
 
