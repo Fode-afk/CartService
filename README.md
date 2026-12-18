@@ -146,7 +146,7 @@ The domain event dispatching mechanism is implemented through [`IDomainEventsDis
 
 - **[`Cart`](CartService.Domain/Models/Cart.cs)** — a buyer's shopping cart, containing a market, an anonymity flag, up to 100 distinct items, and a version used for optimistic concurrency.
 - **[`CartItem`](CartService.Domain/Models/CartItem.cs)** — a product variant with a requested quantity and zero or more suspension reasons.
-- **[`SuspensionReason`](CartService.Domain/Models/SuspensionReason.cs)** — describes why an item is unavailable:
+- **[`SuspensionReason`](CartService.Domain/Enums/SuspensionReason.cs)** — describes why an item is unavailable:
   - `MarketUnavailable`
   - `OutOfStock`
   - `Unpublished`
