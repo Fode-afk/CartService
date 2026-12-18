@@ -191,3 +191,5 @@ FakesAssemblies/
 
 # Visual Studio 6 build log
 *.plg
+
+artifacts/
