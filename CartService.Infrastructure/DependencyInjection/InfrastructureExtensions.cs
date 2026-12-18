@@ -1,7 +1,7 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Application.Interfaces.Jobs;
 using CartService.Application.Interfaces.Metrics;
-using CartService.Infrastructure.Behaviors;
+using CartService.Infrastructure.Behaviours;
 using CartService.Infrastructure.Data;
 using CartService.Infrastructure.DependencyInjection;
 using CartService.Infrastructure.DomainEvents;

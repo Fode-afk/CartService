@@ -1,7 +1,7 @@
 ﻿using CartService.Application.Features.Commands.ClearCart;
 using CartService.Application.Interfaces.Data;
 using CartService.Domain.Errors;
-using CartService.Infrastructure.Behaviors;
+using CartService.Infrastructure.Behaviours;
 using FluentAssertions;
 using FluentAssertions.Execution;
 using Microsoft.EntityFrameworkCore;
