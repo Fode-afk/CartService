@@ -94,7 +94,8 @@ The solution follows a layered architecture with clear separation of responsibil
 
 | Project | Responsibility |
 |---|---|
-| [CartService.Tests.Common](tests/CartService.Tests.Common/) | Shared test infrastructure, builders, fixtures and test utilities |
+| [CartService.Tests.Common](tests/CartService.Tests.Common/) | Shared test builders, fixtures and test utilities |
+| [CartService.Tests.Infrastructure](tests/CartService.Tests.Infrastructure/) | Shared database testing infrastructure, SQL Server fixtures and EF Core interceptors |
 | [CartService.UnitTests](tests/CartService.UnitTests/) | Domain model, validators, mappers, behaviors and dispatching logic |
 | [CartService.IntegrationTests](tests/CartService.IntegrationTests/) | Application handlers, message consumers and background jobs with SQL Server |
 | [CartService.FunctionalTests](tests/CartService.FunctionalTests/) | gRPC API, MassTransit test harness and end-to-end application behavior |
@@ -343,7 +344,8 @@ dotnet test
 
 | Project | Coverage |
 |---|---|
-| [CartService.Tests.Common](tests/CartService.Tests.Common/) | Shared test infrastructure, builders, fixtures and utilities. |
+| [CartService.Tests.Common](tests/CartService.Tests.Common/) | Shared test builders, fixtures and utilities. |
+| [CartService.Tests.Infrastructure](tests/CartService.Tests.Infrastructure/) | SQL Server test fixtures, EF Core interceptors and shared database testing infrastructure for integration and functional tests. |
 | [CartService.UnitTests](tests/CartService.UnitTests/) | Domain model, validators, mappers, behaviors and domain event dispatching logic. |
 | [CartService.IntegrationTests](tests/CartService.IntegrationTests/) | Application handlers, message consumers and background jobs tested against SQL Server. |
 | [CartService.FunctionalTests](tests/CartService.FunctionalTests/) | gRPC API, MassTransit test harness and end-to-end application behavior. |
