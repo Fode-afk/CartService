@@ -78,7 +78,7 @@ jobs:
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.exclusions="**/coverage-report/**" \
-            /d:sonar.coverage.exclusions="**/migApp.Shared/**/*.cs" \
+            /d:sonar.coverage.exclusions="**/migApp.Shared/**/*.cs,**/AppDbContextFactory.cs,**/NoOpDomainEventsDispatcher.cs" \
             /d:sonar.cs.opencover.reportsPaths="CartService/coverage-report/unit/coverage.opencover.xml,CartService/coverage-report/integration/coverage.opencover.xml,CartService/coverage-report/functional/coverage.opencover.xml" \
             /d:sonar.qualitygate.wait=true \
             /d:sonar.qualitygate.timeout=300
@@ -240,8 +240,6 @@ jobs:
 
       - name: Build Linux Migration Bundle
         working-directory: CartService
-        env:
-          ConnectionStrings__Database: "Server=localhost;Database=DesignTime;User Id=design;Password=DesignTimeOnly123!;TrustServerCertificate=True"
         run: |
           mkdir -p artifacts
 

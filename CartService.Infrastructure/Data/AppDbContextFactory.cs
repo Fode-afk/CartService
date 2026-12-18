@@ -17,7 +17,7 @@ internal sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbCon
             .Build();
 
         var connectionString = configuration.GetConnectionString("Database")
-            ?? "Server=.;Database=Design;Trusted_Connection=True;TrustServerCertificate=True";
+            ?? "Server=localhost;Database=DesignTime;Integrated Security=True;TrustServerCertificate=True";
 
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlServer(connectionString, sqlOptions =>
