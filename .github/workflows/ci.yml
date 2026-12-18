@@ -207,3 +207,58 @@ jobs:
             -f CartService/CartService.Api/Dockerfile \
             -t cartservice:ci \
             .
+
+  
+  migration-bundle:
+    name: Build Linux Migration Bundle
+    runs-on: ubuntu-latest
+    needs: build-and-test
+
+    steps:
+      - name: Checkout CartService
+        uses: actions/checkout@v4
+        with:
+          path: CartService
+
+      - name: Checkout migApp.Shared
+        uses: actions/checkout@v4
+        with:
+          repository: Fode-afk/migApp.Shared
+          ref: main
+          path: migApp.Shared
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install EF Core Tools
+        run: dotnet tool install dotnet-ef --tool-path ./.tools --version 10.0.13
+
+      - name: Restore dependencies
+        run: dotnet restore CartService/CartService.slnx
+
+      - name: Build Linux Migration Bundle
+        working-directory: CartService
+        env:
+          ConnectionStrings__Database: "Server=localhost;Database=DesignTime;User Id=design;Password=DesignTimeOnly123!;TrustServerCertificate=True"
+        run: |
+          mkdir -p artifacts
+
+          ../.tools/dotnet-ef migrations bundle \
+            --project ./CartService.Infrastructure/CartService.Infrastructure.csproj \
+            --startup-project ./CartService.Api/CartService.Api.csproj \
+            --context AppDbContext \
+            --output ./artifacts/efbundle-linux \
+            --self-contained \
+            --target-runtime linux-x64 \
+            --force
+
+      - name: Upload Migration Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: cartservice-migration-bundle-linux
+          path: CartService/artifacts/efbundle-linux
+          if-no-files-found: error
+          retention-days: 14
+
