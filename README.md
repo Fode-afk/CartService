@@ -124,8 +124,8 @@ Tracing -> Validation -> ConcurrencyRetry -> Handler
 The command pipeline is implemented using MediatR behaviors:
 
 - `Tracing` — distributed tracing and request instrumentation.
-- [`ValidationBehavior`](https://github.com/Fode-afk/migApp.Shared/blob/main/Behaviors/ValidationBehavior.cs) — validates incoming commands using FluentValidation.
-- [`ConcurrencyRetryBehavior`](CartService.Infrastructure/Behaviors/ConcurrencyRetryBehavior.cs) — handles optimistic concurrency conflicts caused by `DbUpdateConcurrencyException`.
+- [`ValidationBehavior`](https://github.com/Fode-afk/migApp.Shared/blob/main/Behaviours/ValidationBehavior.cs) — validates incoming commands using FluentValidation.
+- [`ConcurrencyRetryBehavior`](CartService.Infrastructure/Behaviours/ConcurrencyRetryBehavior.cs) — handles optimistic concurrency conflicts caused by `DbUpdateConcurrencyException`.
 - `Handler` — executes the application command handler.
 
 `ConcurrencyRetryBehavior` retries a command up to three times and returns `Cart.Conflict` if all attempts fail.
