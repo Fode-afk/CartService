@@ -6,6 +6,7 @@
     <Project Path="tests/CartService.Tests.Infrastructure/CartService.Tests.Infrastructure.csproj" Id="94d4fd55-6138-43f1-83b7-b12abfe452ef" />
     <Project Path="tests/CartService.UnitTests/CartService.UnitTests.csproj" />
   </Folder>
+  <Project Path="../migApp.Contracts/migApp.Contracts/migApp.Contracts.csproj" />
   <Project Path="../migApp.Shared/migApp.Shared.csproj" />
   <Project Path="CartService.Api/CartService.Api.csproj" />
   <Project Path="CartService.Application/CartService.Application.csproj" />

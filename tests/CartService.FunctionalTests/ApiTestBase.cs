@@ -1,4 +1,4 @@
-﻿using CartService.Api.Grpc.V1.Protos;
+﻿using MigApp.Contracts.Cart.V1;
 using CartService.Domain.Models;
 using CartService.Tests.Common;
 using CartService.Tests.Infrastructure;
@@ -6,7 +6,7 @@ using Grpc.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
 using migApp.Shared.Domain.ValueObjects;
-using CartGrpc = CartService.Api.Grpc.V1.Protos.CartService;
+using CartGrpc = MigApp.Contracts.Cart.V1.CartService;
 
 namespace CartService.FunctionalTests;
 

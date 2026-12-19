@@ -1,5 +1,4 @@
 ﻿using CartService.Api.Grpc.Mapping;
-using CartService.Api.Grpc.V1.Protos;
 using CartService.Application.Features.Commands.AddCartItem;
 using CartService.Application.Features.Commands.ChangeCartItemQuantity;
 using CartService.Application.Features.Commands.ClearCart;
@@ -9,10 +8,11 @@ using CartService.Application.Features.Queries.GetCart;
 using Grpc.Core;
 using MediatR;
 using migApp.Shared.Grpc;
+using MigApp.Contracts.Cart.V1;
 
 namespace CartService.Api.Grpc.V1;
 
-internal sealed class GrpcServer(ISender sender) : Protos.CartService.CartServiceBase
+internal sealed class GrpcServer(ISender sender) : MigApp.Contracts.Cart.V1.CartService.CartServiceBase
 {
     public override async Task<CartResponse> AddCartItem(AddCartItemRequest request, ServerCallContext context)
     {

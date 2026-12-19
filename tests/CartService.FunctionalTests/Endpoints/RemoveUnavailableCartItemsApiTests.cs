@@ -1,4 +1,4 @@
-﻿using CartService.Api.Grpc.V1.Protos;
+﻿using MigApp.Contracts.Cart.V1;
 using CartService.Domain.Enums;
 using CartService.Domain.Errors;
 using CartService.Tests.Common;

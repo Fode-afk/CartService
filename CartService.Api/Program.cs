@@ -14,13 +14,11 @@ builder.Services
 
 var app = builder.Build();
 
-//await app.MigrateDatabaseAsync();
-//await app.SeedDatabaseAsync();
+if (app.Environment.IsDevelopment())
+    await app.SeedDatabaseAsync();
 
 if (!app.Environment.IsEnvironment("Testing"))
-{
     app.RegisterRecurringJobs();
-}
 
 app.UseSerilogRequestLogging();
 
