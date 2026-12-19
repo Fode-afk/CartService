@@ -43,6 +43,13 @@ jobs:
           ref: main
           path: migApp.Shared
 
+      - name: Checkout migApp.Contracts
+        uses: actions/checkout@v4
+        with:
+          repository: Fode-afk/migApp.Contracts
+          ref: v1.0.0
+          path: migApp.Contracts
+      
       # 3. Установка .NET 10 SDK
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -78,7 +85,7 @@ jobs:
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.exclusions="**/coverage-report/**" \
-            /d:sonar.coverage.exclusions="**/migApp.Shared/**/*.cs,**/AppDbContextFactory.cs,**/NoOpDomainEventsDispatcher.cs" \
+            /d:sonar.coverage.exclusions="**/migApp.Shared/**/*.cs,**/migApp.Contracts/**/*.cs,**/AppDbContextFactory.cs,**/NoOpDomainEventsDispatcher.cs" \
             /d:sonar.cs.opencover.reportsPaths="CartService/coverage-report/unit/coverage.opencover.xml,CartService/coverage-report/integration/coverage.opencover.xml,CartService/coverage-report/functional/coverage.opencover.xml" \
             /d:sonar.qualitygate.wait=true \
             /d:sonar.qualitygate.timeout=300
@@ -201,6 +208,13 @@ jobs:
           ref: main
           path: migApp.Shared
 
+      - name: Checkout migApp.Contracts
+        uses: actions/checkout@v4
+        with:
+          repository: Fode-afk/migApp.Contracts
+          ref: v1.0.0
+          path: migApp.Contracts
+      
       - name: Build Docker image
         run: |
           docker build \
@@ -227,6 +241,13 @@ jobs:
           ref: main
           path: migApp.Shared
 
+      - name: Checkout migApp.Contracts
+        uses: actions/checkout@v4
+        with:
+          repository: Fode-afk/migApp.Contracts
+          ref: v1.0.0
+          path: migApp.Contracts
+      
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:

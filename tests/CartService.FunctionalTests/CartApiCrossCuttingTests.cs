@@ -1,9 +1,9 @@
-﻿using CartService.Api.Grpc.V1.Protos;
+﻿using MigApp.Contracts.Cart.V1;
 using CartService.Domain.Errors;
 using FluentAssertions;
 using FluentAssertions.Execution;
 using Grpc.Core;
-using CartGrpc = CartService.Api.Grpc.V1.Protos.CartService;
+using CartGrpc = MigApp.Contracts.Cart.V1.CartService;
 
 namespace CartService.FunctionalTests;
 
