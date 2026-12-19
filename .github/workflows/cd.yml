@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Fode-afk/migApp.Shared
-          ref: main
+          ref: v1.0.0
           path: migApp.Shared
 
       - name: Checkout migApp.Contracts
