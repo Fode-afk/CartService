@@ -39,8 +39,16 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Fode-afk/migApp.Shared
-          ref: main
+          ref: v1.0.0
           path: migApp.Shared
+          
+      # Checkout shared gRPC contracts
+      - name: Checkout migApp.Contracts
+        uses: actions/checkout@v4
+        with:
+          repository: Fode-afk/migApp.Contracts
+          ref: v1.0.0
+          path: migApp.Contracts
 
       # Setup .NET SDK
       - name: Setup .NET

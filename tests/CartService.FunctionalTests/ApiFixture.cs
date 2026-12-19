@@ -1,7 +1,7 @@
 ﻿using CartService.Tests.Infrastructure;
 using Grpc.Net.Client;
 using Microsoft.Extensions.Time.Testing;
-using CartGrpc = CartService.Api.Grpc.V1.Protos.CartService;
+using CartGrpc = MigApp.Contracts.Cart.V1.CartService;
 
 namespace CartService.FunctionalTests;
 

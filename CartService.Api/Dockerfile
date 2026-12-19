@@ -11,9 +11,10 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
-# Copy both repositories
+# Copy all repositories
 COPY CartService/ ./CartService/
 COPY migApp.Shared/ ./migApp.Shared/
+COPY migApp.Contracts/ ./migApp.Contracts/
 
 # Restore dependencies
 RUN dotnet restore "CartService/CartService.Api/CartService.Api.csproj"

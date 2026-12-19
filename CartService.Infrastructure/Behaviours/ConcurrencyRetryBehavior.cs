@@ -7,7 +7,7 @@ using migApp.Shared.Application.Messaging;
 using migApp.Shared.Results;
 using System.Reflection;
 
-namespace CartService.Infrastructure.Behaviors;
+namespace CartService.Infrastructure.Behaviours;
 
 internal sealed class ConcurrencyRetryBehavior<TRequest, TResponse>(
     IAppDbContext context,

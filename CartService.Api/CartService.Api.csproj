@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\migApp.Contracts\migApp.Contracts\migApp.Contracts.csproj" />
     <ProjectReference Include="..\CartService.Application\CartService.Application.csproj" />
     <ProjectReference Include="..\CartService.Infrastructure\CartService.Infrastructure.csproj" />
 	<ProjectReference Include="..\..\migApp.Shared\migApp.Shared.csproj" />
@@ -27,10 +28,6 @@
   <ItemGroup>
   	<InternalsVisibleTo Include="CartService.UnitTests" />
 	<InternalsVisibleTo Include="CartService.FunctionalTests" />
-  </ItemGroup>
-	
-  <ItemGroup>
-  	<Protobuf Include="Grpc\V1\Protos\CartService.proto" GrpcServices="Both" />
   </ItemGroup>
 
 </Project>
