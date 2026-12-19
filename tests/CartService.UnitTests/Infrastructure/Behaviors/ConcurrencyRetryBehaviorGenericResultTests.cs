@@ -1,6 +1,6 @@
 ﻿using CartService.Application.Interfaces.Data;
 using CartService.Domain.Errors;
-using CartService.Infrastructure.Behaviors;
+using CartService.Infrastructure.Behaviours;
 using FluentAssertions;
 using FluentAssertions.Execution;
 using Microsoft.EntityFrameworkCore;

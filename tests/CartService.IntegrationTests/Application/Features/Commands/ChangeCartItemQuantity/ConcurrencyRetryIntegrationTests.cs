@@ -1,5 +1,4 @@
 ﻿using CartService.Application.Features.Commands.ChangeCartItemQuantity;
-using CartService.Infrastructure.Behaviors;
 using CartService.IntegrationTests.Infrastructure;
 using CartService.Tests.Infrastructure.Interceptors;
 using CartService.Tests.Common;
@@ -10,6 +9,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using migApp.Shared.Results;
 using CartService.Tests.Infrastructure;
+using CartService.Infrastructure.Behaviours;
 
 namespace CartService.IntegrationTests.Application.Features.Commands.ChangeCartItemQuantity;
 
