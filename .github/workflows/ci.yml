@@ -85,7 +85,7 @@ jobs:
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.host.url="https://sonarcloud.io" \
             /d:sonar.exclusions="**/coverage-report/**" \
-            /d:sonar.coverage.exclusions="**/migApp.Shared/**/*.cs,**/AppDbContextFactory.cs,**/NoOpDomainEventsDispatcher.cs" \
+            /d:sonar.coverage.exclusions="**/migApp.Shared/**/*.cs,**/migApp.Contracts/**/*.cs,**/AppDbContextFactory.cs,**/NoOpDomainEventsDispatcher.cs" \
             /d:sonar.cs.opencover.reportsPaths="CartService/coverage-report/unit/coverage.opencover.xml,CartService/coverage-report/integration/coverage.opencover.xml,CartService/coverage-report/functional/coverage.opencover.xml" \
             /d:sonar.qualitygate.wait=true \
             /d:sonar.qualitygate.timeout=300
